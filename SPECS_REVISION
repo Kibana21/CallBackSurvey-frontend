@@ -1,0 +1,5 @@
+# Specification revision implemented by this repository (P-13; tree hash per owner decision 8)
+specs_repository=CallBackSurvey-specs
+base_commit=551646c
+content_tree=db7d4b68f7bd865bda2c3b4a1473b0db633174bf
+note=Reviewed CP-00 tree plus recorded post-acceptance amendments (ADR-015, ADR-016, CP-01 plan revision 2); update to the owner-committed revision when available.
