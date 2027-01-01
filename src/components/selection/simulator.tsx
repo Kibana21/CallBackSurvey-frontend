@@ -14,7 +14,13 @@ import type { FieldInfo } from "@/lib/conditions";
 import type { Doc } from "@/lib/customer";
 import { pendingReasonLabel } from "@/lib/labels";
 import { problemMessage } from "@/lib/problems";
-import { surveyName, type RuleDocument, type Scenario, type SurveyChoice } from "@/lib/selection";
+import {
+  expectedWords,
+  surveyName,
+  type RuleDocument,
+  type Scenario,
+  type SurveyChoice,
+} from "@/lib/selection";
 
 type Section = { alias: string; title: string; kind: string; applicability: string };
 type Result = {
@@ -96,6 +102,9 @@ export function Simulator({
   }
   const o = result?.outcome;
   const winner = result ? result.rules.findIndex((r) => r.winner) : -1;
+  // The rules selected a survey, but it cannot be given to a case right now.
+  const unusable = !!o && o.kind === "PENDING" && o.step === "TARGET_CHECK" && !!o.survey_code;
+  const chosen = scenarios.find((s) => s.scenario_id === saved);
   const conditional = (result?.expected_sections ?? []).filter((s) => s.applicability !== "ALWAYS");
   return (
     <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
@@ -170,7 +179,9 @@ export function Simulator({
             <SectionLabel id="sim-result">
               {o.kind === "ASSIGNED"
                 ? "Result · a survey is selected"
-                : "Result · the case would wait"}
+                : o.kind === "REQUEST_REJECTED"
+                  ? "Result · the request would be refused"
+                  : "Result · the case would wait"}
             </SectionLabel>
             {o.kind === "ASSIGNED" ? (
               <Callout kind="success">
@@ -188,6 +199,28 @@ export function Simulator({
                 <strong className="font-semibold">The request would be refused.</strong> The sending
                 system named a survey that is not permitted.
               </Callout>
+            ) : unusable ? (
+              // Three separate things: what the rules select, whether that survey can be used
+              // now, and what therefore happens to a case.
+              <Callout kind="warning">
+                <strong className="font-semibold">This case would wait for assignment.</strong>
+                <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+                  <li>
+                    <strong className="font-semibold">The rules select:</strong>{" "}
+                    {o.survey_title ?? surveyName(o.survey_code, surveys)}{" "}
+                    {winner >= 0 ? `(rule ${winner + 1} applies)` : "(“Otherwise”)"}.
+                  </li>
+                  <li>
+                    <strong className="font-semibold">Can it be used now:</strong> no.{" "}
+                    {pendingReasonLabel(o.pending_reason)}.
+                  </li>
+                  <li>
+                    <strong className="font-semibold">What happens:</strong> the case waits. It is
+                    not given another survey, and it is not assigned automatically later; a
+                    supervisor assigns it once the survey can be used.
+                  </li>
+                </ul>
+              </Callout>
             ) : (
               <Callout kind="warning">
                 <strong className="font-semibold">This case would wait for review.</strong>{" "}
@@ -202,6 +235,15 @@ export function Simulator({
                     }.`}{" "}
                 A supervisor can assign the case once this is resolved.
               </Callout>
+            )}
+            {chosen && (
+              <p className="m-0 text-body-sm text-ink-secondary">
+                This saved example should give:{" "}
+                <strong className="font-semibold">
+                  {expectedWords(chosen.expected, document, surveys)}
+                </strong>
+                .
+              </p>
             )}
             {result.derived_facts.length > 0 && (
               <p className="m-0 text-body-sm">

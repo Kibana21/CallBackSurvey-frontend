@@ -49,16 +49,19 @@ export function fieldId(pointer: string): string {
   return "f" + pointer.replace(/[^A-Za-z0-9]/g, "-");
 }
 
-function emptyValue(node: SchemaNode): JsonValue {
+function emptyValue(node: SchemaNode, required = true): JsonValue {
   if (node.type === "object") {
     const out: FormValue = {};
-    for (const [k, child] of Object.entries(node.properties)) out[k] = emptyValue(child);
+    for (const [k, child] of Object.entries(node.properties))
+      out[k] = emptyValue(child, (node.required ?? []).includes(k));
     return out;
   }
   if (node.type === "array") {
     return Array.from({ length: node.minItems ?? 0 }, () => emptyValue(node.items));
   }
-  if (node.type === "boolean") return false;
+  // A required Yes/No starts as No (a tick box). An optional one starts as "not provided":
+  // a missing answer is not the answer No.
+  if (node.type === "boolean") return required ? false : null;
   return "";
 }
 
@@ -111,7 +114,11 @@ export function toDocument(
       .filter((v): v is JsonValue => v !== undefined);
     return out.length === 0 && !required ? undefined : out;
   }
-  if (node.type === "boolean") return Boolean(value);
+  if (node.type === "boolean") {
+    // An optional Yes/No that was not answered is left out; it is never sent as No.
+    if (value === null || value === undefined || value === "") return required ? false : undefined;
+    return value === true;
+  }
   if (value === "" || value === null || value === undefined) return required ? "" : undefined;
   if (node.type === "integer") {
     const n = Number(value);

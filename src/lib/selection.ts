@@ -21,12 +21,15 @@ export type RuleDocument = {
   rules: Rule[];
   default: { action: "ASSIGN"; survey_code: string } | { action: "PENDING" };
 };
+/** What a test example should give. It is the author's own statement: the service never
+ * rewrites it. `rule_id` is left out unless the author says which rule must decide. */
 export type Expected = {
   outcome: "ASSIGNED" | "PENDING" | "REQUEST_REJECTED";
   survey_code: string | null;
   pending_reason: string | null;
-  rule_id: string | null;
+  rule_id?: string | null;
 };
+export type SurveyStatus = "AVAILABLE" | "NOT_LIVE" | "PLACEHOLDER" | "ON_HOLD" | "INCOMPATIBLE";
 export type Scenario = {
   scenario_id: string;
   name: string;
@@ -41,8 +44,68 @@ export type ScenarioResult = {
   expected: Expected;
   actual: Expected;
   matched_rule_id: string | null;
+  /** What the rules select, before asking whether that survey can be used now. */
+  logical?: Expected | null;
+  /** Whether the selected survey can be given to a case now. */
+  survey_status?: SurveyStatus | null;
 };
-export type SurveyChoice = { code: string; title: string; live: boolean };
+export type SurveyChoice = {
+  code: string;
+  title: string;
+  live: boolean;
+  /** As the service reports it for this program; absent when only the name is known. */
+  status?: SurveyStatus;
+  /** False for a live survey that needs customer fields this program does not have. */
+  fits?: boolean;
+};
+
+const STATUS_NOTE: Record<SurveyStatus, string> = {
+  AVAILABLE: "",
+  NOT_LIVE: "not live yet",
+  PLACEHOLDER: "no questions yet",
+  ON_HOLD: "on hold",
+  INCOMPATIBLE: "does not fit this program",
+};
+
+/** "" for a survey that can be used now, otherwise why not, in a few words. */
+export function surveyStatusNote(s: SurveyChoice | SurveyStatus | null | undefined): string {
+  if (!s) return "";
+  if (typeof s === "string") return STATUS_NOTE[s] ?? "";
+  if (s.status) return STATUS_NOTE[s.status] ?? "";
+  return s.live ? "" : STATUS_NOTE.NOT_LIVE;
+}
+
+/**
+ * Surveys offered when choosing what a rule (or "Otherwise") selects: those that fit this
+ * program and are live or on hold, plus any the program already lists (a survey that is not
+ * live yet is listed on purpose, under "More options"). A survey that does not fit is never
+ * offered; if an existing rule already selects one it stays visible with its status, so that
+ * nothing is removed silently. The service checks every choice again.
+ */
+export function offeredSurveys(
+  surveys: SurveyChoice[],
+  permitted: string[],
+  current?: string,
+): SurveyChoice[] {
+  return surveys.filter(
+    (s) =>
+      s.code === current ||
+      (s.fits !== false &&
+        (permitted.includes(s.code) ||
+          s.status === "AVAILABLE" ||
+          s.status === "ON_HOLD" ||
+          (s.status === undefined && s.live))),
+  );
+}
+
+/** Surveys a program may add to its list: everything that fits and has (or will have)
+ * questions, whether live yet or not. */
+export function listableSurveys(surveys: SurveyChoice[], permitted: string[]): SurveyChoice[] {
+  // A placeholder has no questions: these rules can never assign it, so it is not offered.
+  return surveys.filter(
+    (s) => permitted.includes(s.code) || (s.fits !== false && s.status !== "PLACEHOLDER"),
+  );
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -116,10 +179,63 @@ export function ruleSentence(rule: Rule, fields: FieldInfo[]): string {
 /** What a test example should give, or gave, in words. */
 export function expectedWords(e: Expected, doc: RuleDocument, surveys: SurveyChoice[]): string {
   if (e.outcome === "REQUEST_REJECTED") return "The request is refused";
-  if (e.outcome === "PENDING") return `Waits for review · ${pendingReasonLabel(e.pending_reason)}`;
+  if (e.outcome === "PENDING")
+    return e.pending_reason
+      ? `Waits for review · ${pendingReasonLabel(e.pending_reason)}`
+      : "Waits for review";
+  if (e.rule_id === undefined) return surveyName(e.survey_code, surveys);
   const index = doc.rules.findIndex((r) => r.rule_id === e.rule_id);
   const by = e.rule_id === null ? "otherwise" : index >= 0 ? `rule ${index + 1}` : "a rule";
   return `${surveyName(e.survey_code, surveys)} · ${by}`;
+}
+
+/** The value of the "Should give" choice for an expectation, and back. */
+export const WAITS = "::waits";
+export const REFUSED = "::refused";
+export function expectedChoice(e: Expected | null): string {
+  if (!e) return "";
+  if (e.outcome === "PENDING") return WAITS;
+  if (e.outcome === "REQUEST_REJECTED") return REFUSED;
+  return e.survey_code ?? "";
+}
+export function expectedFromChoice(choice: string): Expected | null {
+  if (choice === "") return null;
+  if (choice === WAITS) return { outcome: "PENDING", survey_code: null, pending_reason: null };
+  if (choice === REFUSED)
+    return { outcome: "REQUEST_REJECTED", survey_code: null, pending_reason: null };
+  return { outcome: "ASSIGNED", survey_code: choice, pending_reason: null };
+}
+
+/**
+ * Why a test example fails, in one sentence: what the author expects against what the rules
+ * give. Three things are kept apart: the survey the rules select, whether that survey can be
+ * used now, and what would therefore happen to a case.
+ */
+export function differenceWords(
+  r: ScenarioResult,
+  doc: RuleDocument,
+  surveys: SurveyChoice[],
+): string {
+  const selected = r.logical ?? r.actual;
+  const gives =
+    selected.outcome === "ASSIGNED"
+      ? `select ${expectedWords(selected, doc, surveys)}`
+      : selected.outcome === "PENDING"
+        ? `leave the case waiting (${pendingReasonLabel(selected.pending_reason).toLowerCase()})`
+        : "refuse the request";
+  const wanted =
+    r.expected.outcome === "ASSIGNED"
+      ? expectedWords(r.expected, doc, surveys)
+      : r.expected.outcome === "PENDING"
+        ? "the case to wait for review"
+        : "the request to be refused";
+  return `You expect ${wanted}. The rules ${gives}.`;
+}
+
+/** A note when the survey the rules select cannot be given to a case right now. */
+export function availabilityWords(r: ScenarioResult): string {
+  const note = surveyStatusNote(r.survey_status ?? null);
+  return note ? `The selected survey is ${note}: a new case would wait for assignment.` : "";
 }
 
 /** Messages for the survey selection checks, in the author's words. */
@@ -156,7 +272,7 @@ export function selectionMessage(
         ? `${named} selects a survey that is not in the list of surveys that can be selected.`
         : "“Otherwise” selects a survey that is not in the list of surveys that can be selected.";
     case "ASN-005":
-      return `The survey “${survey}” needs a customer field this program does not provide (${field(f.params.fact)}). Choose another survey or add the field in Program setup.`;
+      return `The survey “${survey}” does not fit this program: it needs a customer field the program does not provide (${field(f.params.fact)}). Choose another survey or add the field in Program setup.`;
     case "ASN-006":
       return `${named} can never apply, because ${number(f.params.after)} above it always applies first. Move it up, change it or remove it.`;
     case "ASN-007":
@@ -172,7 +288,7 @@ export function selectionMessage(
     case "ASN-010":
       return f.params.reason === "customer_record_invalid"
         ? "A test example no longer fits the program’s customer fields. Remove it and add it again."
-        : "A test example does not give the result it should. Check the rules, or remove the example and add it again if the new result is what you want.";
+        : "A test example does not give the result you expect. Change the rules, or change what the example should give if the new result is what you want.";
     case "ASN-012":
       return `The survey “${survey}” is test-only and cannot be selected by a program that is not.`;
     case "ASN-013":

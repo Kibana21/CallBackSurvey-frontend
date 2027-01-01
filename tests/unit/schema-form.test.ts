@@ -1,5 +1,11 @@
 // Covers AC-F003-014 (unit): document building, client guidance, server-error mapping.
-import { serverErrors, toDocument, validateDocument, type ObjectNode } from "@/lib/schema-form";
+import {
+  initialValue,
+  serverErrors,
+  toDocument,
+  validateDocument,
+  type ObjectNode,
+} from "@/lib/schema-form";
 
 const S: ObjectNode = {
   type: "object",
@@ -44,6 +50,54 @@ describe("schema-form helpers", () => {
       "/tags": expect.any(String),
     });
     expect(validateDocument(S, {})).toMatchObject({ "/amount": "Required.", "/term": "Required." });
+  });
+  it("keeps an optional Yes/No that was not answered out of the document (AC-F005-051)", () => {
+    const B: ObjectNode = {
+      type: "object",
+      title: "B",
+      properties: {
+        must: { type: "boolean", title: "Must", "x-classification": "INTERNAL" },
+        may: { type: "boolean", title: "May", "x-classification": "INTERNAL" },
+        rows: {
+          type: "array",
+          title: "Rows",
+          maxItems: 5,
+          items: {
+            type: "object",
+            title: "Row",
+            properties: {
+              must: { type: "boolean", title: "Must", "x-classification": "INTERNAL" },
+              may: { type: "boolean", title: "May", "x-classification": "INTERNAL" },
+            },
+            required: ["must"],
+          },
+        },
+      },
+      required: ["must"],
+    };
+    // A new form: required starts as No, optional starts as not provided.
+    expect(initialValue(B)).toEqual({ must: false, may: null, rows: [] });
+    const rows = [
+      { must: true, may: true },
+      { must: false, may: false },
+      { must: false, may: null },
+      {} as Record<string, boolean>,
+    ];
+    expect(toDocument(B, { must: false, may: null, rows }, true)).toEqual({
+      must: false,
+      rows: [
+        { must: true, may: true },
+        { must: false, may: false },
+        { must: false },
+        { must: false },
+      ],
+    });
+    expect(toDocument(B, { must: true, may: false, rows: [] }, true)).toEqual({
+      must: true,
+      may: false,
+    });
+    // A missing optional Yes/No is not an error; the service remains the validator.
+    expect(validateDocument(B, { must: false, rows: [{ must: false }] })).toEqual({});
   });
   it("maps backend pointers to form pointers", () => {
     expect(serverErrors([{ pointer: "/variables/a/b", code: "max_length" }])).toEqual({

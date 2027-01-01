@@ -31,6 +31,7 @@ import {
 import {
   expectedWords,
   surveyName,
+  surveyStatusNote,
   toEditable,
   type Expected,
   type SurveyChoice,
@@ -188,13 +189,15 @@ export default async function ReviewPage({ params }: { params: Promise<{ reviewI
   ]);
   // Every part of the release must be synthetic and test-only for the notice to say so.
   const testOnly = evidence.every((e) => e.test_only);
+  // A review that was decided is a record of the past: it is worded as such.
+  const decided = review.decision !== "PENDING";
   return (
     <>
       <PageHeader
         title={`Review · ${review.title}`}
         meta={
           <>
-            <VersionStatusPill state={review.state} />
+            <VersionStatusPill state={review.state} availability={availability} />
             <Tag>
               {isProgram
                 ? "Program release"
@@ -231,6 +234,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ reviewI
           </strong>{" "}
           by {personLabel(review.decided_by, me.principal_id, names)} {utcMinute(review.decided_at)}
           {review.decision_comment ? ` · “${review.decision_comment}”` : ""}
+          {published && (hold || isWithdrawn(availability))
+            ? " This is the record of the review. Whether the version is in use now is shown below."
+            : ""}
         </Callout>
       )}
       {version?.data && (
@@ -349,7 +355,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ reviewI
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <Card className="flex flex-col gap-4 p-5" aria-labelledby="rw">
-            <CardHeader id="rw" title="What you are approving" />
+            <CardHeader id="rw" title={decided ? "What was reviewed" : "What you are approving"} />
             <DetailList>
               <DetailItem label="Checks">
                 Passed
@@ -357,9 +363,19 @@ export default async function ReviewPage({ params }: { params: Promise<{ reviewI
                   ? ` · ${accepted.length} ${accepted.length === 1 ? "item" : "items"} accepted by the author`
                   : ""}
               </DetailItem>
-              <DetailItem label={first ? "Changes" : "Changes since the live version"}>
+              <DetailItem
+                label={
+                  first
+                    ? "Changes"
+                    : decided
+                      ? "Changes from the version that was live then"
+                      : "Changes since the live version"
+                }
+              >
                 {first
-                  ? "First version: nothing is live yet."
+                  ? decided
+                    ? "First version: nothing was live before it."
+                    : "First version: nothing is live yet."
                   : `${summary.added} added · ${summary.changed} changed · ${summary.removed} removed`}
               </DetailItem>
               <DetailItem label="Test only">
@@ -418,11 +434,13 @@ export default async function ReviewPage({ params }: { params: Promise<{ reviewI
               {review.evidence.scenario_results.length > 0 && (
                 <Table>
                   <caption className="pb-2 text-left text-small font-medium text-ink-2">
-                    Test examples run when this version was submitted
+                    Test examples run when this version was submitted: what each should give, as its
+                    author set it, and what the rules gave
                   </caption>
                   <thead>
                     <tr>
                       <Th>Test example</Th>
+                      <Th>Should give</Th>
                       <Th>Gave</Th>
                       <Th>Result</Th>
                     </tr>
@@ -431,7 +449,20 @@ export default async function ReviewPage({ params }: { params: Promise<{ reviewI
                     {review.evidence.scenario_results.map((s) => (
                       <Tr key={s.scenario_id}>
                         <Td>{s.name}</Td>
-                        <Td>{expectedWords(s.actual as Expected, ruleDoc, surveyChoices)}</Td>
+                        <Td>{expectedWords(s.expected as Expected, ruleDoc, surveyChoices)}</Td>
+                        <Td>
+                          {expectedWords(
+                            (s.logical ?? s.actual) as Expected,
+                            ruleDoc,
+                            surveyChoices,
+                          )}
+                          {s.survey_status && s.survey_status !== "AVAILABLE" && (
+                            <span className="block text-small text-ink-secondary">
+                              This survey is {surveyStatusNote(s.survey_status)}: such a case waits
+                              for assignment.
+                            </span>
+                          )}
+                        </Td>
                         <Td>
                           <StatusPill tone={s.passed ? "success" : "danger"}>
                             {s.passed ? "Passes" : "Fails"}

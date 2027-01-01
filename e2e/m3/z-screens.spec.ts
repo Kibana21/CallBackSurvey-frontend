@@ -82,9 +82,17 @@ test("screens: survey selection rules, checks and test examples (maker)", async 
   await example.getByLabel("Category").selectOption("BILLING");
   await example.getByLabel("Previous satisfaction score").fill("8");
   await view(page, "206-selection-add-example");
-  await example.getByRole("button", { name: "Show which survey" }).click();
-  await expect(example.getByText(/this customer gives:/)).toBeVisible();
+  await example.getByRole("button", { name: "Suggest from the rules" }).click();
+  await expect(example.getByText("The rules as saved give:")).toBeVisible();
   await view(page, "207-selection-add-example-result");
+  // The author's own choice, different from what the rules give: said plainly before saving.
+  await example
+    .getByLabel("What should happen")
+    .selectOption({ label: "The case waits for review" });
+  await expect(example.getByText(/You have chosen something different/)).toBeVisible();
+  await view(page, "207b-selection-add-example-own-expectation");
+  await example.getByRole("button", { name: "Suggest from the rules" }).click();
+  await expect(example.getByText(/Keep this only if it is what should happen/)).toBeVisible();
   await example.getByRole("button", { name: "Add example" }).click();
   await expect(page.getByRole("button", { name: /to fix$/ })).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Billing request/ })).toContainText("Passes");
@@ -228,9 +236,23 @@ test("screens: review, hold and withdraw (checker)", async ({ page }) => {
   await stop.getByLabel("Explain for the record").fill("Question 2 wording is wrong (synthetic).");
   await stop.getByRole("button", { name: "Put on hold" }).click();
   await expect(page.getByText(/On hold since/)).toBeVisible();
+  // AC-F005-052: the hold is shown beside the status it does not change.
+  await expect(page.getByText("Live", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("On hold · not in use", { exact: true })).toBeVisible();
+  await expect(page.getByText(/is live, currently on hold, and cannot be edited/)).toBeVisible();
   await shoot(page, "247-survey-on-hold", [...SIZES, ADAPTIVE[1]]);
   await page.getByRole("link", { name: "See the cases it affects" }).click();
+  // The review page itself, not the page being left or its loading state.
+  await page.waitForURL(/\/approvals\//);
+  await expect(page.getByRole("heading", { name: /^Review/, level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Release hold" })).toBeVisible();
+  // The decided review is worded as a record; the current status is beside the title.
+  await expect(page.getByText("Live", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("On hold · not in use", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What was reviewed" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What you are approving" })).toHaveCount(0);
+  await expect(page.getByText("First version: nothing was live before it.")).toBeVisible();
+  await expect(page.getByText(/This is the record of the review/)).toBeVisible();
   await shoot(page, "248-review-on-hold-checker", [SIZES[1]]);
   await signOut(page);
 });

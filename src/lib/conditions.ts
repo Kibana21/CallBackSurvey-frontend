@@ -22,6 +22,8 @@ export type FieldInfo = {
   options: { value: string; label: string }[];
   optional: boolean;
   classification: string | null;
+  /** Repeating groups only: the group as the program defines it, for the shared entry form. */
+  definition?: unknown;
 };
 type Node = Record<string, unknown>;
 
@@ -68,6 +70,7 @@ export function customerFields(schema: unknown): FieldInfo[] {
           optional,
           classification:
             typeof item["x-classification"] === "string" ? item["x-classification"] : null,
+          ...(kind === "object_array" ? { definition: child } : {}),
         });
       } else {
         const kind = leafKind(child);

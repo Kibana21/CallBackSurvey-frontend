@@ -1,14 +1,20 @@
 "use client";
 
+import { SchemaFields } from "@/components/schema-fields";
 import { Field } from "@/components/ui/field";
 import { fieldGroups, type FieldInfo } from "@/lib/conditions";
 import { getAt, setAt, type Doc } from "@/lib/customer";
+import { setAt as setIn, toDocument, type ArrayNode, type JsonValue } from "@/lib/schema-form";
 
 /**
  * A synthetic customer, entered field by field from the program's own customer fields. Used
  * wherever a person tries something out (survey preview, survey selection examples): choices
  * come from the field's allowed values, and an optional field can be left "not provided" to see
- * what happens when information is missing. Never for real customer details.
+ * what happens when information is missing. A repeating group (a list of entries, each with its
+ * own fields) is edited with the same program-defined entry form the request form uses: entries
+ * are added, changed and removed, an entry's optional values can be left empty, and an optional
+ * list can be left out altogether. Nothing here knows any particular program. Never for real
+ * customer details.
  */
 export function CustomerForm({
   fields,
@@ -25,6 +31,9 @@ export function CustomerForm({
   wide?: boolean;
 }) {
   const editable = fields.filter((f) => f.fact.startsWith("input:") && f.kind !== "object_array");
+  const groups = fields.filter(
+    (f) => f.fact.startsWith("input:") && f.kind === "object_array" && isArrayNode(f.definition),
+  );
   return (
     <>
       {fieldGroups(editable).map(([group, items]) => (
@@ -135,8 +144,60 @@ export function CustomerForm({
           </div>
         </fieldset>
       ))}
+      {groups.map((f) => {
+        const node = f.definition as ArrayNode;
+        const current = getAt(value, f.fact);
+        const provided = Array.isArray(current);
+        const id = `${idPrefix}-${f.fact.replace(/[^a-z0-9]/g, "-")}`;
+        const write = (list: JsonValue) =>
+          // Empty optional values of an entry are left out; an empty list stays a list.
+          onChange(setAtList(value, f.fact, (toDocument(node, list, true) ?? []) as unknown[]));
+        return (
+          <div key={f.fact} className="flex min-w-0 flex-col gap-2">
+            {f.optional && (
+              <label className="flex items-center gap-2 text-body-sm">
+                <input
+                  id={`${id}-provided`}
+                  type="checkbox"
+                  className="check"
+                  checked={provided}
+                  onChange={(e) =>
+                    onChange(
+                      e.target.checked
+                        ? setAtList(value, f.fact, [])
+                        : setAt(value, f.fact, undefined),
+                    )
+                  }
+                />
+                {f.label} provided
+                <span className="text-ink-secondary">
+                  {provided ? "" : "(not provided: the list is left out)"}
+                </span>
+              </label>
+            )}
+            {provided && (
+              <SchemaFields
+                node={node}
+                name={id}
+                pointer={f.fact.replace(/^input:/, "")}
+                value={current as JsonValue}
+                required={!f.optional}
+                errors={{}}
+                path={[]}
+                compact={!wide}
+                onChange={(path, next) => write(setIn(current as JsonValue, path, next))}
+              />
+            )}
+          </div>
+        );
+      })}
     </>
   );
+}
+
+function isArrayNode(node: unknown): node is ArrayNode {
+  const n = node as { type?: unknown; items?: unknown; maxItems?: unknown } | null;
+  return !!n && n.type === "array" && typeof n.items === "object" && typeof n.maxItems === "number";
 }
 
 /** A list value is kept even when empty (an empty list is a value; it is not "not provided"). */

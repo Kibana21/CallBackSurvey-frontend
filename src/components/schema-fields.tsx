@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { Button } from "./ui/button";
 
 import {
@@ -24,6 +25,8 @@ type Props = {
   errors: FieldErrors;
   onChange: (path: (string | number)[], value: JsonValue) => void;
   path: (string | number)[];
+  /** One column with full-width controls, for a narrow side panel. */
+  compact?: boolean;
 };
 
 function ErrorText({ pointer, errors }: { pointer: string; errors: FieldErrors }) {
@@ -51,9 +54,31 @@ function ScalarField({
   const label = (
     <label htmlFor={id} className="text-small font-medium text-ink-2">
       {node.title}
-      {required && node.type !== "boolean" ? " (required)" : " (optional)"}
+      {required ? " (required)" : " (optional)"}
     </label>
   );
+  if (node.type === "boolean" && !required) {
+    // Optional Yes/No: three explicit states. "Not provided" leaves the value out.
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {label}
+        <select
+          id={id}
+          name={name}
+          className="control"
+          value={value === true ? "yes" : value === false ? "no" : ""}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(path, e.target.value === "" ? null : e.target.value === "yes")}
+        >
+          <option value="">Not provided</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select>
+        <ErrorText pointer={pointer} errors={errors} />
+      </div>
+    );
+  }
   if (node.type === "boolean") {
     return (
       <div className="flex items-center gap-2.5 py-1">
@@ -163,6 +188,7 @@ function ObjectFields({
   errors,
   onChange,
   path,
+  compact,
 }: Props & { node: ObjectNode }) {
   const obj = (value ?? {}) as Record<string, JsonValue>;
   const body = Object.entries(node.properties).map(([key, child]) => (
@@ -176,11 +202,17 @@ function ObjectFields({
       errors={errors}
       onChange={onChange}
       path={[...path, key]}
+      compact={compact}
     />
   ));
   if (pointer === "") return <>{body}</>;
   return (
-    <fieldset className="m-0 grid min-w-0 grid-cols-1 gap-4 rounded-inner border border-line-soft bg-surface-muted/60 p-4 pt-2 md:col-span-2 md:grid-cols-2">
+    <fieldset
+      className={cn(
+        "m-0 grid min-w-0 grid-cols-1 gap-4 rounded-inner border border-line-soft bg-surface-muted/60 p-4 pt-2 md:col-span-2",
+        !compact && "md:grid-cols-2",
+      )}
+    >
       <legend className="px-1 text-label font-semibold uppercase tracking-label text-ink-muted">
         {node.title}
       </legend>
@@ -197,6 +229,7 @@ function ArrayFields({
   errors,
   onChange,
   path,
+  compact,
 }: Props & { node: ArrayNode }) {
   const items = Array.isArray(value) ? value : [];
   const blank =
@@ -214,7 +247,10 @@ function ArrayFields({
       {items.map((item, i) => (
         <div
           key={i}
-          className="flex items-end gap-3 border-l-2 border-line-strong pl-3 [&>*:first-child]:flex-1"
+          className={cn(
+            "flex gap-3 border-l-2 border-line-strong pl-3 [&>*:first-child]:flex-1",
+            compact ? "flex-col items-start [&>*:first-child]:w-full" : "items-end",
+          )}
         >
           <SchemaFields
             node={node.items}
@@ -225,8 +261,10 @@ function ArrayFields({
             errors={errors}
             onChange={onChange}
             path={[...path, i]}
+            compact={compact}
           />
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             onClick={() =>
@@ -244,6 +282,7 @@ function ArrayFields({
       ))}
       {items.length < node.maxItems && (
         <Button
+          type="button"
           variant="secondary"
           size="sm"
           className="self-start"

@@ -136,7 +136,7 @@ export function WorkspaceShell<T extends string>({
         title={title}
         meta={
           <>
-            <VersionStatusPill state={version.state} />
+            <VersionStatusPill state={version.state} availability={version.availability} />
             <Tag>Version {version.version_no}</Tag>
             <TestOnlyTag />
           </>
@@ -258,7 +258,13 @@ export function WorkspaceShell<T extends string>({
       )}
       {error && <Callout kind="error">{error}</Callout>}
       {notice && !dirty && <Callout kind="success">{notice}</Callout>}
-      {!draft && <ReadOnlyBanner state={version.state} versionNo={version.version_no} />}
+      {!draft && (
+        <ReadOnlyBanner
+          state={version.state}
+          versionNo={version.version_no}
+          availability={version.availability}
+        />
+      )}
       {draft && !access.canEdit && (
         <Callout kind="info" role="note">
           <strong className="font-semibold">You can view this draft but not change it.</strong> Only

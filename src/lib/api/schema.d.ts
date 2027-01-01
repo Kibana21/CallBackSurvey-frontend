@@ -2838,14 +2838,14 @@ export interface components {
          * @enum {string}
          */
         DecisionTrigger: "INTAKE" | "REEVALUATION" | "MANUAL_SELECTION" | "SIMULATION";
-        /** @description Expected result of a test scenario. `survey_code` is set exactly when outcome is ASSIGNED; `pending_reason` exactly when PENDING; REQUEST_REJECTED means 422 `survey_not_permitted`. */
+        /** @description The result a test scenario should give, stated by its author and never rewritten from an evaluation. ASSIGNED with `survey_code`: the survey the rules should select, compared with the survey they select whatever its operational state (not live yet, on hold). PENDING: the case should wait; `pending_reason` is compared when given and null means any reason. REQUEST_REJECTED means 422 `survey_not_permitted`. `rule_id` is compared only when the property is present: a rule id, or null for "no rule decides" (the default or an explicit request); an expectation without it does not say which rule decides. Results (`actual`, `logical`) always carry all four properties. */
         ExpectedAssignment: {
             /** @enum {string} */
             outcome: "ASSIGNED" | "PENDING" | "REQUEST_REJECTED";
             survey_code: components["schemas"]["SurveyCode"] | null;
             pending_reason: components["schemas"]["AssignmentReason"] | null;
-            /** @description The rule expected to decide; null when the default, an explicit request or no rule decides. */
-            rule_id: string | null;
+            /** @description The rule expected to decide; null when the default, an explicit request or no rule decides. Optional in an expectation (not compared when absent). */
+            rule_id?: string | null;
         };
         /** @description Saved with the rule-set draft; runs on every validation (§6.6). Required coverage: ASN-014. Synthetic data only. */
         TestScenario: {
@@ -2863,6 +2863,25 @@ export interface components {
             expected: components["schemas"]["ExpectedAssignment"];
             actual: components["schemas"]["ExpectedAssignment"];
             matched_rule_id: string | null;
+            /** @description What the rules select before the availability of that survey is considered. Differs from `actual` only when the selected survey cannot be given to a case now. Null when the scenario's customer record does not fit the program. */
+            logical?: components["schemas"]["ExpectedAssignment"] | null;
+            /** @description Operational state of the survey in `logical`, including a hold. Shown beside the result; a hold never changes `passed`. */
+            survey_status?: components["schemas"]["SurveyAvailability"] | null;
+        };
+        /**
+         * @description Whether a survey can be given to a case of the program version now: live and usable; no live version (not authored, not published, withdrawn); live without questions; live but on hold; live but its needs are not met by the program version.
+         * @enum {string}
+         */
+        SurveyAvailability: "AVAILABLE" | "NOT_LIVE" | "PLACEHOLDER" | "ON_HOLD" | "INCOMPATIBLE";
+        /** @description A survey of the market as a rule set of this program version may use it. Pick-lists offer surveys that fit; one that is not live yet is offered with its status (a deliberate choice reported as ASN-015), and one that does not fit is shown only where it is already configured, with its error. */
+        SurveyOption: {
+            survey_code: components["schemas"]["SurveyCode"];
+            title: components["schemas"]["Title"] | null;
+            status: components["schemas"]["SurveyAvailability"];
+            /** @description False only for a live survey whose input contract the program version does not satisfy (ASN-005). */
+            fits: boolean;
+            /** @description The rule set already lists the survey as one that can be selected. */
+            configured: boolean;
         };
         ValidationReport: {
             version_id: components["schemas"]["Uuid"];
@@ -2879,6 +2898,8 @@ export interface components {
             path_summary: components["schemas"]["PathSummary"] | null;
             /** @description Rule sets only; empty otherwise. */
             scenario_results: components["schemas"]["ScenarioResult"][];
+            /** @description Rule sets only; null otherwise. The server still validates every selection (ASN-004, ASN-005, ASN-012, ASN-015); this list only shapes pick-lists. */
+            survey_options?: components["schemas"]["SurveyOption"][] | null;
         };
         /** @description Version metadata without content documents. */
         VersionSummary: {
@@ -3506,6 +3527,11 @@ export interface components {
              * @enum {string}
              */
             identity_gate?: "PASSED" | "FAILED";
+            /**
+             * @description Verification attempts that do not succeed before the sample answers are used (owner direction, Milestone 3 closure). Each is shown as the verification questions asked again inside the one verification stage (`route_taken` ends in `:RETRY#n`); nothing else is repeated. When the number reaches the verification rule's `max_attempts` the gate fails and the conversation ends as the rule says: the survey is not completed.
+             * @default 0
+             */
+            identity_failed_attempts: number;
             /**
              * @description Something the customer does instead of answering (owner direction, Milestone 2 closure). The standard handler replies and the conversation ends there; nothing further is asked and the survey is not completed. `NOT_AVAILABLE` and `CONSENT_REFUSED` always happen in the opening.
              * @enum {string}

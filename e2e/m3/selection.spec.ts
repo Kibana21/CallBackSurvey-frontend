@@ -25,7 +25,7 @@ const INTERNAL =
 // actions than the target fails, except where a recorded difference is stated in the evidence.
 const TARGET = {
   J8_rule: 6,
-  J8_example: 4, // mockup: 3 (name, customer, expected); here the result is shown, then added
+  J8_example: 3, // mockup: name, customer, expected result (opening and confirming not counted)
   J8_simulate: 2,
   J9_understand: 1,
   J9_detail: 1,
@@ -187,10 +187,9 @@ test.describe.serial("CP-03 Milestone 3: survey selection and case assignment", 
     await noInternalWords(page);
     await assertAccessible(page);
 
-    // The rule needs a test example: name it, set the customer, see what the rules give, add.
-    await act("J8_example", "Add example", () =>
-      page.getByRole("button", { name: "Add example" }).click(),
-    );
+    // The rule needs a test example: name it, set the customer and say what should happen.
+    // The mockup counts those three; opening the dialog and confirming it are recorded too.
+    await page.getByRole("button", { name: "Add example" }).click();
     const dialog = page.getByRole("dialog", { name: "Add a test example" });
     await act("J8_example", "name it", () =>
       dialog.getByLabel("Name of the example").fill("Whole-life plan"),
@@ -198,12 +197,15 @@ test.describe.serial("CP-03 Milestone 3: survey selection and case assignment", 
     await act("J8_example", "set the customer", () =>
       dialog.getByLabel("Product type").selectOption("WHOLE_LIFE"),
     );
-    (counts.J8_example ??= []).push("Show which survey, then Add example");
-    await dialog.getByRole("button", { name: "Show which survey" }).click();
-    await expect(dialog.getByText(/With the rules as saved, this customer gives:/)).toBeVisible();
-    await expect(dialog).toContainText(`detailed (synthetic) · rule ${before + 1}`);
-    await dialog.getByRole("button", { name: "Add example" }).click();
+    // The expected result is the author's own choice; nothing is filled in for them.
+    await expect(dialog.getByLabel("What should happen")).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "Add example" })).toBeDisabled();
+    await act("J8_example", "choose what should happen", () =>
+      dialog.getByLabel("What should happen").evaluate(pickOption, String(/detailed/)),
+    );
     finish("J8_example");
+    counts.J8_example_dialog = ["Add example (open the dialog)", "Add example (confirm)"];
+    await dialog.getByRole("button", { name: "Add example" }).click();
     const examples = page.getByRole("table", { name: "Test examples" });
     await expect(examples.getByRole("row", { name: /Whole-life plan/ })).toContainText("Passes");
     await expect(page.getByRole("button", { name: /to fix$/ })).toHaveCount(0);
@@ -227,9 +229,18 @@ test.describe.serial("CP-03 Milestone 3: survey selection and case assignment", 
       .click();
     await expect(page.getByRole("heading", { name: /Rules in this version/ })).toBeVisible();
     await expect(page.getByText("Whole-life plans: if Product type is WHOLE_LIFE")).toBeVisible();
-    await expect(
-      page.getByRole("table", { name: /Test examples run when this version was submitted/ }),
-    ).toContainText("Passes");
+    // The approver sees, for every example, what it should give and what the rules gave.
+    const evidence = page.getByRole("table", {
+      name: /Test examples run when this version was submitted/,
+    });
+    await expect(evidence.getByRole("columnheader", { name: "Should give" })).toBeVisible();
+    await expect(evidence.getByRole("columnheader", { name: "Gave" })).toBeVisible();
+    const shown = evidence.getByRole("row", { name: /Whole-life plan/ });
+    await expect(shown).toContainText("Passes");
+    await expect(shown.getByRole("cell").nth(1)).toContainText("detailed (synthetic)");
+    await expect(shown.getByRole("cell").nth(2)).toContainText(
+      `detailed (synthetic) · rule ${before + 1}`,
+    );
     await noInternalWords(page);
     await assertAccessible(page);
     await page.getByRole("button", { name: "Approve" }).click();
@@ -576,6 +587,24 @@ test.describe.serial("CP-03 Milestone 3: survey selection and case assignment", 
     await page.getByRole("link", { name: INSURANCE }).click();
     await expect(page.getByRole("button", { name: "Add rule" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
+    await expect(page.getByRole("table", { name: "Test examples" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // What, if anything, is wider than the screen (named, so a failure says where to look).
+    const wide = await page.evaluate(() => {
+      const limit = document.documentElement.clientWidth;
+      const inScroller = (el: Element) => {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const o = getComputedStyle(p).overflowX;
+          if (o === "auto" || o === "scroll" || o === "hidden") return true;
+        }
+        return false;
+      };
+      return [...document.querySelectorAll("main *")]
+        .filter((el) => el.getBoundingClientRect().right > limit + 0.5 && !inScroller(el))
+        .slice(0, 5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`);
+    });
+    expect(wide, "elements wider than a 390 px screen").toEqual([]);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
