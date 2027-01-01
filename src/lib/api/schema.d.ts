@@ -13,8 +13,57 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit callback request (201 new; 200 identical repeat; 409 conflicting reference) */
+        /**
+         * Submit a callback request (201 new; 200 identical replay; 409 conflicting replay). Accepted means recorded, not called.
+         * @description Generic envelope (ADR-017): operational control fields plus `variables`, a program-specific JSON document validated against the program's ACTIVE input schema. The source is derived from the machine credential and can never be supplied in the body.
+         *     Processing order (F002 spec §"Intake processing and replay"):
+         *     1. authenticate the source and authorise it (active, `callbacks.write`, current grant for the requested program + market, synthetic/test-only match);
+         *     2. validate the envelope (size, types, patterns; program-independent);
+         *     3. look up (source, external_reference_id): if found, compare the HMAC fingerprint using the original request's hash key id → 200 identical replay, or 409 `IDEMPOTENCY_CONFLICT`; replays are never re-validated against a newer program version and create no case, snapshot, assignment, case event or outbox row;
+         *     4. otherwise validate `variables` against the ACTIVE program version, resolve the assignment and persist everything in one transaction (concurrent duplicates resolve on the unique constraint to step 3).
+         *     `external_reference_id` must be an opaque integration identifier without personal data.
+         */
         post: operations["submitCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manual-callback-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff manual synthetic intake through a MANUAL-type registered source (same validation, replay and transaction as submitCallback)
+         * @description The selected source must be a MANUAL source inside the caller's source scope, granted the requested program + market, and the program version must allow manual intake. The program and market must be inside the caller's `case.create` scope. A source outside scope returns 404.
+         */
+        post: operations["submitManualCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manual-intake/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Programs (ACTIVE versions) the caller may use for manual intake, with their input schemas and eligible MANUAL sources
+         * @description Filtered server-side by the caller's `case.create` scope (market, program, source), by MANUAL source grants and by `manual_intake_allowed`. The input schema is returned so that the BFF can generate the form; the backend remains the validator.
+         */
+        get: operations["listManualIntakePrograms"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28,7 +77,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List authorised cases */
+        /**
+         * List cases in the caller's scope (masked staff projection; staff only)
+         * @description Scope is applied in the query (market, program, source). Order is created_at desc, case_id desc; the cursor is bound to the filters.
+         */
         get: operations["listCases"];
         put?: never;
         post?: never;
@@ -43,12 +95,56 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
-        /** Retrieve own case or authorised staff case */
+        /**
+         * Retrieve a case — staff receive the masked CaseDetail; a source receives SourceCaseView for its own cases only
+         * @description Staff need `case.read` with the case inside scope. A source needs `callbacks.read` and receives 404 for any case it did not submit. Out-of-scope and non-existent cases are indistinguishable (404).
+         */
         get: operations["getCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/callback-cases/{case_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /** Case business timeline from case_events (staff only; no PII; ordered by sequence) */
+        get: operations["getCaseTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/callback-cases/{case_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Unmasked context snapshot (audited before disclosure; Cache-Control no-store)
+         * @description Requires `case.read_context` for the case's scope. The snapshot is decrypted only after authorisation succeeds, and a `case.context_viewed` audit record is committed before any value is returned; if the audit write fails the response is 503 with no context.
+         */
+        get: operations["getCaseContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -62,7 +158,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
@@ -81,11 +177,11 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
-        /** Get approved result; 409 RESULT_NOT_READY until evaluation */
+        /** Get approved result; 409 RESULT_NOT_READY until evaluation. Not routed before CP-06 (404). */
         get: operations["getResult"];
         put?: never;
         post?: never;
@@ -100,13 +196,16 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Request audited cancellation at valid lifecycle state */
+        /**
+         * Cancel (C5, 200) or request cancellation during a live attempt (C11, 202). Structured reason code; optimistic row version.
+         * @description Checks, in order: permission and scope (404 outside scope); case already CANCELLED → 409 `ALREADY_CANCELLED`; cancellation already requested → 409 `CANCEL_ALREADY_REQUESTED`; any other state outside C5/C11 → 409 `INVALID_STATE_TRANSITION`; `expected_row_version` ≠ current → 409 `VERSION_CONFLICT`. Terminal and flag checks precede the version check, so a client retrying after a lost response learns the actual outcome. Rejected commands write no case event, outbox row or audit row. Approved by the owner (CP00-038, 31 Dec 2026).
+         */
         post: operations["cancelCase"];
         delete?: never;
         options?: never;
@@ -119,7 +218,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
@@ -127,6 +226,81 @@ export interface paths {
         put?: never;
         /** Set due time under approved windows and policy */
         post: operations["rescheduleCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List registered source systems in the caller's scope */
+        get: operations["listSources"];
+        put?: never;
+        /** Register a source system (audited). No secrets or external connection details are stored. CP-02 accepts synthetic sources only. */
+        post: operations["registerSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        /** Retrieve one source system */
+        get: operations["getSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}/program-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace the source's (program, market) grants (audited; effective on the next request) */
+        post: operations["replaceSourceProgramGrants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable or disable a source (audited; a disable takes effect on the very next request, including replays) */
+        post: operations["setSourceStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -312,76 +486,243 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Format: uuid */
+        Uuid: string;
+        /** Format: date-time */
+        Timestamp: string;
+        Sha256Hex: string;
+        /** @description Opaque, bounded integration identifier chosen by the source, unique per source. It must not contain personal data (no names, emails, phone, policy or identity numbers). The pattern excludes spaces and "@". Not written to application logs. */
+        ExternalReferenceId: string;
+        ProgramCode: string;
+        SurveyCode: string;
+        SourceCode: string;
+        MarketCode: string;
+        /** @description E.164. PII; stored only inside the encrypted context snapshot. Synthetic numbers only in CP-02. */
+        PhoneNumber: string;
+        /** @enum {string} */
+        CaseStatus: "PENDING_ASSIGNMENT" | "READY" | "SCHEDULED" | "IN_PROGRESS" | "PENDING_EVALUATION" | "PENDING_REVIEW" | "IN_REVIEW" | "CLOSED" | "CANCELLED";
+        /**
+         * @description Automated/effective business outcome. INCOMPLETE is a survey run status, never an outcome (state-machines.md sections 3-5).
+         * @enum {string}
+         */
+        Outcome: "PASS" | "REVIEW" | "ESCALATE" | "UNVERIFIABLE";
+        /**
+         * @description data-classification.md section 1
+         * @enum {string}
+         */
+        Classification: "INTERNAL" | "CONFIDENTIAL" | "PII" | "SENSITIVE_PII";
+        /** @enum {string} */
+        ActorType: "STAFF" | "SOURCE" | "SYSTEM";
+        /**
+         * @description Controlled code explaining PENDING_ASSIGNMENT.
+         * @enum {string}
+         */
+        AssignmentReason: "NO_DEFAULT_SURVEY" | "NO_ACTIVE_SURVEY_VERSION";
+        /**
+         * @description Controlled code for PENDING_REVIEW cases (set from CP-05/06; always null in CP-02).
+         * @enum {string}
+         */
+        AttentionReason: "RETRIES_EXHAUSTED" | "CONTACT_POLICY_STOP" | "IRRECOVERABLE_ATTEMPT" | "EVALUATION_FAILED";
+        /**
+         * @description Structured cancellation reason. Free-text notes are not accepted in CP-02 (data-classification.md section 4).
+         * @enum {string}
+         */
+        CancelReasonCode: "SOURCE_WITHDRAWN" | "DUPLICATE_REQUEST" | "DATA_CORRECTION_RESUBMITTED" | "CUSTOMER_REQUEST" | "OPERATIONAL_ERROR" | "SYNTHETIC_TEST_CLEANUP" | "OTHER";
+        /** @enum {string} */
+        SourceType: "API" | "MANUAL";
+        /** @enum {string} */
+        SourceReasonCode: "ONBOARDING" | "CONFIGURATION_CHANGE" | "OFFBOARDING" | "SECURITY_INCIDENT" | "SYNTHETIC_TEST_SETUP";
+        /** @description Program-specific business context (ADR-017). A JSON document whose structure is defined entirely by the ACTIVE program version's input schema (04-contracts/program-schemas/); validated against it with no coercion, no defaults and no remote references. Unknown or unclassified fields are rejected. */
+        ProgramVariables: Record<string, never>;
+        /** @description Generic callback request envelope. Control fields are operational and program-independent; `variables` carries the program-specific context. The source is derived from the credential and cannot be supplied. Maximum body size 64 KiB. */
         CallbackRequest: {
-            external_reference_id: string;
-            program_code: string;
-            market_code: string;
-            phone_number?: string;
-            survey_code?: string;
-            variables: Record<string, never>;
+            external_reference_id: components["schemas"]["ExternalReferenceId"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            survey_code?: components["schemas"]["SurveyCode"];
+            phone_number?: components["schemas"]["PhoneNumber"];
+            variables: components["schemas"]["ProgramVariables"];
+        };
+        /** @description CallbackRequest plus the MANUAL source on whose behalf staff submit (must be inside the caller's source scope). */
+        ManualCallbackRequest: {
+            source_code: components["schemas"]["SourceCode"];
+            external_reference_id: components["schemas"]["ExternalReferenceId"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            survey_code?: components["schemas"]["SurveyCode"];
+            phone_number?: components["schemas"]["PhoneNumber"];
+            variables: components["schemas"]["ProgramVariables"];
         };
         CallbackReceipt: {
-            /** Format: uuid */
-            case_id: string;
-            external_reference_id: string;
-            /** @enum {string} */
-            status: "PENDING_ASSIGNMENT" | "READY" | "SCHEDULED" | "IN_PROGRESS" | "PENDING_EVALUATION" | "PENDING_REVIEW" | "IN_REVIEW" | "CLOSED" | "CANCELLED";
-            /** Format: date-time */
-            created_at: string;
+            case_id: components["schemas"]["Uuid"];
+            external_reference_id: components["schemas"]["ExternalReferenceId"];
+            status: components["schemas"]["CaseStatus"];
+            created_at: components["schemas"]["Timestamp"];
         };
-        CaseDetail: {
-            /** Format: uuid */
-            case_id: string;
-            external_reference_id: string;
-            program_code: string;
-            market_code: string;
+        IntakeProgram: {
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            program_version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            title: string;
+            input_schema_hash: components["schemas"]["Sha256Hex"];
+            /** @description The program input schema (validates against 04-contracts/program-schemas/program-input.meta.schema.json). */
+            input_schema: Record<string, never>;
+            eligible_source_codes: components["schemas"]["SourceCode"][];
+        };
+        IntakeProgramList: {
+            items: components["schemas"]["IntakeProgram"][];
+        };
+        /** @description Pinned, immutable assignment (FR-CASE-004). */
+        CaseAssignment: {
+            assignment_id: components["schemas"]["Uuid"];
+            program_version_id: components["schemas"]["Uuid"];
+            survey_version_id: components["schemas"]["Uuid"];
+            survey_code: components["schemas"]["SurveyCode"];
+            assignment_rule_version_id: components["schemas"]["Uuid"];
+            configuration_hash: components["schemas"]["Sha256Hex"];
             /** @enum {string} */
-            status: "PENDING_ASSIGNMENT" | "READY" | "SCHEDULED" | "IN_PROGRESS" | "PENDING_EVALUATION" | "PENDING_REVIEW" | "IN_REVIEW" | "CLOSED" | "CANCELLED";
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
+            basis: "DEFAULT_SURVEY" | "REQUESTED_SURVEY";
+            effective_at: components["schemas"]["Timestamp"];
+        };
+        Cancellation: {
+            /** @enum {string} */
+            state: "REQUESTED" | "COMPLETED";
+            reason_code: components["schemas"]["CancelReasonCode"];
+            requested_at: components["schemas"]["Timestamp"];
+            /** @description Opaque actor reference (never a name or email) */
+            requested_by: string;
+            completed_at: null | components["schemas"]["Timestamp"];
+        };
+        /** @description One leaf of the program context, labelled from the case's own (pinned) input schema. Masked fields carry no value and no length, prefix or suffix hint. */
+        ContextField: {
+            /** @description JSON Pointer relative to `variables` (or `/phone_number` for the envelope contact field) */
+            pointer: string;
+            label: string;
+            classification: components["schemas"]["Classification"];
+            /** @constant */
+            masked: true;
+        } | {
+            pointer: string;
+            label: string;
+            classification: components["schemas"]["Classification"];
+            /** @constant */
+            masked: false;
+            value: string | number | boolean | unknown[];
+        };
+        /** @description Masked projection for `case.read` holders, derived from case_context_snapshots.masked_projection and the case's pinned input schema. Only INTERNAL leaves carry values. Rendered generically by the UI (no program-specific code). */
+        ContextSummary: {
+            program_version_id: components["schemas"]["Uuid"];
+            input_schema_hash: components["schemas"]["Sha256Hex"];
+            fields: components["schemas"]["ContextField"][];
+        };
+        /** @description Worklist item (masked; no context values). */
+        CaseSummary: {
+            case_id: components["schemas"]["Uuid"];
+            external_reference_id: components["schemas"]["ExternalReferenceId"];
+            source_code: components["schemas"]["SourceCode"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            status: components["schemas"]["CaseStatus"];
+            is_synthetic: boolean;
+            /** @enum {string} */
+            assignment_state: "ASSIGNED" | "UNRESOLVED";
+            cancel_requested_at: null | components["schemas"]["Timestamp"];
+            sla_due_at: null | components["schemas"]["Timestamp"];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        /** @description Staff projection (masked). Unmasked context only via getCaseContext. */
+        CaseDetail: {
+            case_id: components["schemas"]["Uuid"];
+            external_reference_id: components["schemas"]["ExternalReferenceId"];
+            source_code: components["schemas"]["SourceCode"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            program_version_id: components["schemas"]["Uuid"];
+            status: components["schemas"]["CaseStatus"];
+            is_synthetic: boolean;
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
             row_version: number;
-            assignment: null | {
-                /** Format: uuid */
-                survey_version_id: string;
-                /** Format: uuid */
-                program_version_id: string;
-                configuration_hash: string;
-                reason: string;
-            };
+            assignment: null | components["schemas"]["CaseAssignment"];
+            /** @description Set when status is PENDING_ASSIGNMENT; otherwise null. */
+            assignment_reason: null | components["schemas"]["AssignmentReason"];
+            has_live_attempt: boolean;
             /** @description Set when cancellation was requested during a live attempt (state-machines.md C11). */
-            cancel_requested_at: null | string;
-            /** @description Case effective outcome projection across attempts (state-machines.md section 5); null = not determined. INCOMPLETE is a survey run status, not an outcome. */
-            effective_outcome: null | ("PASS" | "REVIEW" | "ESCALATE" | "UNVERIFIABLE");
+            cancel_requested_at: null | components["schemas"]["Timestamp"];
+            cancellation: null | components["schemas"]["Cancellation"];
+            /** @description Null until an SLA policy is approved (OD-007, CP-08). */
+            sla_due_at: null | components["schemas"]["Timestamp"];
+            attention_reason: null | components["schemas"]["AttentionReason"];
+            /** @description Case effective outcome projection (state-machines.md section 5); null = not determined (always null before CP-06). */
+            effective_outcome: null | components["schemas"]["Outcome"];
+            context_summary: components["schemas"]["ContextSummary"];
+        };
+        /** @description Source-facing projection (OD-010 CP-02 minimum). No context, assignment, configuration, actor, cancellation detail, row version or outcome; results come from the CP-06 result API. */
+        SourceCaseView: {
+            case_id: components["schemas"]["Uuid"];
+            external_reference_id: components["schemas"]["ExternalReferenceId"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            status: components["schemas"]["CaseStatus"];
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        /** @description Unmasked context (case.read_context; audited; no-store). `variables` is the original validated document exactly as accepted; `fields` labels each leaf from the pinned schema. */
+        CaseContext: {
+            case_id: components["schemas"]["Uuid"];
+            program_version_id: components["schemas"]["Uuid"];
+            input_schema_hash: components["schemas"]["Sha256Hex"];
+            received_at: components["schemas"]["Timestamp"];
+            phone_number: null | components["schemas"]["PhoneNumber"];
+            variables: Record<string, never>;
+            fields: {
+                pointer: string;
+                label: string;
+                classification: components["schemas"]["Classification"];
+                value: string | number | boolean;
+            }[];
+        };
+        CaseTimelineEvent: {
+            event_id: components["schemas"]["Uuid"];
+            sequence: number;
+            /** @enum {string} */
+            event_type: "CALLBACK_REQUEST_ACCEPTED" | "CASE_ASSIGNED" | "CASE_ASSIGNMENT_REQUIRED" | "CASE_STATUS_CHANGED" | "CASE_CANCEL_REQUESTED";
+            occurred_at: components["schemas"]["Timestamp"];
+            actor_type: components["schemas"]["ActorType"];
+            /** @description Opaque actor reference */
+            actor_ref: string;
+            from_status: null | components["schemas"]["CaseStatus"];
+            to_status: null | components["schemas"]["CaseStatus"];
+            /** @description Controlled code relevant to the event (assignment basis/reason or cancel reason code); never free text. */
+            code: null | string;
+        };
+        CaseTimelinePage: {
+            items: components["schemas"]["CaseTimelineEvent"][];
+            next_cursor: string | null;
         };
         AttemptSummary: {
-            /** Format: uuid */
-            attempt_id: string;
-            /** Format: uuid */
-            case_id: string;
+            attempt_id: components["schemas"]["Uuid"];
+            case_id: components["schemas"]["Uuid"];
             attempt_number: number;
             /** @enum {string} */
             status: "CREATED" | "DIALING" | "RINGING" | "CONNECTED" | "ENDING" | "ENDED" | "FAILED" | "UNKNOWN";
             technical_disposition: null | ("CONNECTED_COMPLETED" | "NO_ANSWER" | "BUSY" | "VOICEMAIL" | "WRONG_DESTINATION" | "CONNECTION_FAILED" | "DISCONNECTED" | "TIMEOUT" | "CANCELLED" | "UNKNOWN");
             /** @enum {string} */
             conversation_disposition: "NOT_STARTED" | "COMPLETED" | "WRONG_PERSON" | "REFUSED" | "CALLBACK_REQUESTED" | "UNRESPONSIVE" | "IDENTITY_UNVERIFIED" | "UNSUPPORTED_LANGUAGE" | "INCOMPLETE";
-            started_at: null | string;
-            ended_at: null | string;
+            started_at: null | components["schemas"]["Timestamp"];
+            ended_at: null | components["schemas"]["Timestamp"];
             /** @enum {string} */
             evidence_state: "PENDING" | "COMPLETE" | "PARTIAL" | "MISSING" | "DELETED";
         };
         Result: {
-            /** Format: uuid */
-            case_id: string;
-            /** Format: uuid */
-            attempt_id: string;
-            /** Format: uuid */
-            evaluation_id: string;
-            /** @enum {string} */
-            status: "PENDING_ASSIGNMENT" | "READY" | "SCHEDULED" | "IN_PROGRESS" | "PENDING_EVALUATION" | "PENDING_REVIEW" | "IN_REVIEW" | "CLOSED" | "CANCELLED";
+            case_id: components["schemas"]["Uuid"];
+            attempt_id: components["schemas"]["Uuid"];
+            evaluation_id: components["schemas"]["Uuid"];
+            status: components["schemas"]["CaseStatus"];
             /** @description Case effective outcome (state-machines.md section 5); null when not determined. */
-            outcome: null | ("PASS" | "REVIEW" | "ESCALATE" | "UNVERIFIABLE");
+            outcome: null | components["schemas"]["Outcome"];
             /**
              * @description Status of the survey run evaluated by evaluation_id.
              * @enum {string}
@@ -390,8 +731,7 @@ export interface components {
             suspected_mis_selling: boolean | null;
             /** @enum {string} */
             review_status: "PENDING" | "UNDER_REVIEW" | "CLOSED" | "NOT_REQUIRED";
-            /** Format: date-time */
-            evaluated_at: string;
+            evaluated_at: components["schemas"]["Timestamp"];
             /** @description Program-approved result projection, separately schema validated; no recordings, unrestricted transcript or internal reviewer notes by default. */
             output: Record<string, never>;
         };
@@ -410,24 +750,68 @@ export interface components {
                 code: string;
             }[];
         };
-        CaseCommand: {
-            reason: string;
+        CancelCommand: {
+            reason_code: components["schemas"]["CancelReasonCode"];
             expected_row_version: number;
         };
         RescheduleCommand: {
-            /** Format: date-time */
-            scheduled_at: string;
+            scheduled_at: components["schemas"]["Timestamp"];
             timezone: string;
             reason: string;
             expected_row_version: number;
         };
         CasePage: {
-            items: components["schemas"]["CaseDetail"][];
+            items: components["schemas"]["CaseSummary"][];
             next_cursor: string | null;
         };
         AttemptPage: {
             items: components["schemas"]["AttemptSummary"][];
             next_cursor: string | null;
+        };
+        ProgramGrant: {
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+        };
+        /** @description The machine credential that maps to this source (token issuer + client id). Not a secret; no secret is stored. */
+        IdentityBinding: {
+            issuer: string;
+            client_id: string;
+        };
+        Source: {
+            source_id: components["schemas"]["Uuid"];
+            source_code: components["schemas"]["SourceCode"];
+            source_type: components["schemas"]["SourceType"];
+            is_synthetic: boolean;
+            active: boolean;
+            /** @description Required for API sources; null for MANUAL sources. */
+            identity_binding: null | components["schemas"]["IdentityBinding"];
+            program_grants: components["schemas"]["ProgramGrant"][];
+            row_version: number;
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        /** @description CP-02 accepts is_synthetic = true only (422 `real_traffic_not_authorised` otherwise). API ⇒ identity_binding required and must not equal a configured staff client (409 IDENTITY_BINDING_CONFLICT); MANUAL ⇒ identity_binding null. */
+        SourceCreate: {
+            source_code: components["schemas"]["SourceCode"];
+            source_type: components["schemas"]["SourceType"];
+            is_synthetic: boolean;
+            identity_binding: null | components["schemas"]["IdentityBinding"];
+            program_grants: components["schemas"]["ProgramGrant"][];
+            reason_code: components["schemas"]["SourceReasonCode"];
+        };
+        SourcePage: {
+            items: components["schemas"]["Source"][];
+            next_cursor: string | null;
+        };
+        SourceProgramGrantsCommand: {
+            program_grants: components["schemas"]["ProgramGrant"][];
+            reason_code: components["schemas"]["SourceReasonCode"];
+            expected_row_version: number;
+        };
+        SourceStatusCommand: {
+            active: boolean;
+            reason_code: components["schemas"]["SourceReasonCode"];
+            expected_row_version: number;
         };
         CorrelationId: string;
         /** @enum {string} */
@@ -595,7 +979,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Permission denied, credential type not permitted, or self-assignment forbidden (codes PERMISSION_DENIED, CREDENTIAL_TYPE_NOT_PERMITTED, SELF_ASSIGNMENT_FORBIDDEN) */
+        /** @description Permission denied, credential type not permitted, self-assignment forbidden, source disabled, or program/market not granted to the source (codes PERMISSION_DENIED, CREDENTIAL_TYPE_NOT_PERMITTED, SELF_ASSIGNMENT_FORBIDDEN, SOURCE_INACTIVE, PROGRAM_NOT_PERMITTED) */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -613,8 +997,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Conflict (codes SOD_CONFLICT, DUPLICATE_ASSIGNMENT, VERSION_CONFLICT, ALREADY_REVOKED) */
+        /** @description Conflict (codes SOD_CONFLICT, DUPLICATE_ASSIGNMENT, VERSION_CONFLICT, ALREADY_REVOKED, IDEMPOTENCY_CONFLICT, INVALID_STATE_TRANSITION, ALREADY_CANCELLED, CANCEL_ALREADY_REQUESTED, DUPLICATE_SOURCE, IDENTITY_BINDING_CONFLICT, RESULT_NOT_READY) */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Request body exceeds the limit (64 KiB for callback requests) (code PAYLOAD_TOO_LARGE) */
+        PayloadTooLarge: {
             headers: {
                 [name: string]: unknown;
             };
@@ -670,6 +1063,8 @@ export interface components {
         };
     };
     parameters: {
+        CaseId: string;
+        SourceId: string;
         /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
         CorrelationIdHeader: components["schemas"]["CorrelationId"];
         Cursor: string;
@@ -689,7 +1084,10 @@ export interface operations {
     submitCallback: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -699,7 +1097,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Original case */
+            /** @description Identical replay; the original receipt (no new rows apart from one audit record) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -708,7 +1106,7 @@ export interface operations {
                     "application/json": components["schemas"]["CallbackReceipt"];
                 };
             };
-            /** @description New case */
+            /** @description New case created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -717,81 +1115,107 @@ export interface operations {
                     "application/json": components["schemas"]["CallbackReceipt"];
                 };
             };
-            /** @description Authentication required */
-            401: {
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    submitManualCallback: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualCallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Identical replay; the original receipt */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["CallbackReceipt"];
                 };
             };
-            /** @description Access denied */
-            403: {
+            /** @description New case created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["CallbackReceipt"];
                 };
             };
-            /** @description Not found or not accessible */
-            404: {
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listManualIntakePrograms: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["IntakeProgramList"];
                 };
             };
-            /** @description Conflict / state not ready */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     listCases: {
         parameters: {
             query?: {
-                cursor?: string;
-                limit?: number;
-                status?: "PENDING_ASSIGNMENT" | "READY" | "SCHEDULED" | "IN_PROGRESS" | "PENDING_EVALUATION" | "PENDING_REVIEW" | "IN_REVIEW" | "CLOSED" | "CANCELLED";
-                program_code?: string;
-                external_reference_id?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                status?: components["schemas"]["CaseStatus"];
+                program_code?: components["schemas"]["ProgramCode"];
+                market_code?: components["schemas"]["MarketCode"];
+                source_code?: components["schemas"]["SourceCode"];
+                external_reference_id?: components["schemas"]["ExternalReferenceId"];
             };
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -806,77 +1230,55 @@ export interface operations {
                     "application/json": components["schemas"]["CasePage"];
                 };
             };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found or not accessible */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict / state not ready */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getCase: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success (CaseDetail for staff; SourceCaseView for sources) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseDetail"] | components["schemas"]["SourceCaseView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCaseTimeline: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
@@ -888,83 +1290,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseDetail"];
+                    "application/json": components["schemas"]["CaseTimelinePage"];
                 };
             };
-            /** @description Authentication required */
-            401: {
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCaseContext: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["CaseContext"];
                 };
             };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found or not accessible */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict / state not ready */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     listAttempts: {
         parameters: {
             query?: {
-                cursor?: string;
-                limit?: number;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
             };
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
@@ -979,77 +1359,23 @@ export interface operations {
                     "application/json": components["schemas"]["AttemptPage"];
                 };
             };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found or not accessible */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict / state not ready */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getResult: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
@@ -1064,87 +1390,33 @@ export interface operations {
                     "application/json": components["schemas"]["Result"];
                 };
             };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found or not accessible */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict / state not ready */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     cancelCase: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CaseCommand"];
+                "application/json": components["schemas"]["CancelCommand"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Cancelled (no live attempt; C5) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1153,7 +1425,7 @@ export interface operations {
                     "application/json": components["schemas"]["CaseDetail"];
                 };
             };
-            /** @description Live attempt in progress; cancellation requested and recorded (cancel_requested_at set); completes after the attempt ends and reconciles (state-machines.md C11/C14). Owner approval pending (CP00-038). */
+            /** @description Live attempt in progress; cancellation requested and recorded (cancel_requested_at set; status unchanged). Completes after the attempt ends (C14, CP-05). */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -1162,77 +1434,27 @@ export interface operations {
                     "application/json": components["schemas"]["CaseDetail"];
                 };
             };
-            /** @description Authentication required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Access denied */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found or not accessible */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict / state not ready */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
         };
     };
     rescheduleCase: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
             path: {
-                case_id: string;
+                case_id: components["parameters"]["CaseId"];
             };
             cookie?: never;
         };
@@ -1251,69 +1473,188 @@ export interface operations {
                     "application/json": components["schemas"]["CaseDetail"];
                 };
             };
-            /** @description Authentication required */
-            401: {
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSources: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                active?: boolean;
+                source_type?: components["schemas"]["SourceType"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["SourcePage"];
                 };
             };
-            /** @description Access denied */
-            403: {
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    registerSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Source"];
                 };
             };
-            /** @description Not found or not accessible */
-            404: {
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                source_id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Source"];
                 };
             };
-            /** @description Conflict / state not ready */
-            409: {
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    replaceSourceProgramGrants: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                source_id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceProgramGrantsCommand"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Source"];
                 };
             };
-            /** @description Validation failed */
-            422: {
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setSourceStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                source_id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceStatusCommand"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["Source"];
                 };
             };
-            /** @description Rate limited */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Temporarily unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
     getLiveness: {

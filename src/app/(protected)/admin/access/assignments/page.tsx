@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { EmptyState, PageHeader, ScopeText } from "@/components/ui";
+import { UserPlus } from "lucide-react";
+import { ScopeText } from "@/components/ui";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Callout, EmptyState } from "@/components/ui/feedback";
+import { Field } from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page";
+import { StatusPill, toneFor } from "@/components/ui/status";
+import { Table, TableCard, Td, Th, Tr } from "@/components/ui/table";
 import { ROLES } from "@/lib/roles";
 import { can } from "@/lib/permissions";
 import { backend } from "@/server/backend";
@@ -26,88 +34,123 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
   );
   handleStatus(response.status);
   return (
-    <section>
-      <PageHeader title="Role assignments">
+    <>
+      <PageHeader
+        title="Role assignments"
+        description="Who holds which role, in which scope. Assignments are revoked, never deleted."
+      >
         {can(me, "access.admin") && (
-          <Link className="button" href="/admin/access/assignments/new">
+          <Link className={buttonVariants()} href="/admin/access/assignments/new">
+            <UserPlus aria-hidden="true" />
             Grant role
           </Link>
         )}
       </PageHeader>
-      <form method="get" className="filters" aria-label="Filter assignments">
-        <label>
-          Principal reference{" "}
-          <input name="principal_ref" defaultValue={sp.principal_ref ?? ""} maxLength={256} />
-        </label>
-        <label>
-          Role
-          <select name="role_code" defaultValue={sp.role_code ?? ""}>
-            <option value="">Any</option>
-            {ROLES.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Status
-          <select name="status" defaultValue={sp.status ?? ""}>
-            <option value="">Any</option>
-            <option>ACTIVE</option>
-            <option>REVOKED</option>
-            <option>EXPIRED</option>
-          </select>
-        </label>
-        <button type="submit">Apply filters</button>
-      </form>
-      {response.status === 422 && <p role="alert">The filters are invalid.</p>}
+      <Card>
+        <form
+          method="get"
+          aria-label="Filter assignments"
+          className="grid grid-cols-1 items-end gap-3 p-4 md:grid-cols-[2fr_1fr_1fr_auto]"
+        >
+          <Field id="principal_ref" label="Principal reference">
+            <input
+              id="principal_ref"
+              name="principal_ref"
+              className="control"
+              defaultValue={sp.principal_ref ?? ""}
+              maxLength={256}
+            />
+          </Field>
+          <Field id="role_code" label="Role">
+            <select
+              id="role_code"
+              name="role_code"
+              className="control"
+              defaultValue={sp.role_code ?? ""}
+            >
+              <option value="">Any</option>
+              {ROLES.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </Field>
+          <Field id="status" label="Status">
+            <select id="status" name="status" className="control" defaultValue={sp.status ?? ""}>
+              <option value="">Any</option>
+              <option>ACTIVE</option>
+              <option>REVOKED</option>
+              <option>EXPIRED</option>
+            </select>
+          </Field>
+          <button type="submit" className={buttonVariants()}>
+            Apply filters
+          </button>
+        </form>
+      </Card>
+      {response.status === 422 && <Callout kind="error">The filters are invalid.</Callout>}
       {!data ? (
-        <p role="alert">Assignments are temporarily unavailable.</p>
+        response.status !== 422 && (
+          <Callout kind="error">Assignments are temporarily unavailable.</Callout>
+        )
       ) : data.items.length === 0 ? (
-        <EmptyState>No assignments match.</EmptyState>
+        <EmptyState title="No assignments match.">Clear a filter to see more.</EmptyState>
       ) : (
-        <table>
-          <caption className="visually-hidden">Role assignments</caption>
-          <thead>
-            <tr>
-              <th scope="col">Principal</th>
-              <th scope="col">Role</th>
-              <th scope="col">Scope</th>
-              <th scope="col">Status</th>
-              <th scope="col">Granted</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((a) => (
-              <tr key={a.assignment_id}>
-                <td>
-                  <Link href={`/admin/access/assignments/${a.assignment_id}`}>
-                    {a.principal_type}: {a.principal_ref}
-                  </Link>
-                </td>
-                <td>{a.role_code}</td>
-                <td>
-                  <ScopeText scope={a.scope} />
-                </td>
-                <td>{a.status}</td>
-                <td>
-                  <time dateTime={a.granted_at}>
-                    {new Date(a.granted_at).toISOString().slice(0, 16).replace("T", " ")} UTC
-                  </time>
-                </td>
+        <TableCard
+          label="Role assignments table"
+          footer={
+            <>
+              <span>Newest first</span>
+              {data.next_cursor && (
+                <Link
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}
+                  href={`?${new URLSearchParams({ ...sp, cursor: data.next_cursor } as Record<string, string>)}`}
+                >
+                  Next page
+                </Link>
+              )}
+            </>
+          }
+        >
+          <Table className="min-w-[900px]">
+            <caption className="sr-only">Role assignments</caption>
+            <thead>
+              <tr>
+                <Th>Principal</Th>
+                <Th>Role</Th>
+                <Th>Scope</Th>
+                <Th>Status</Th>
+                <Th>Granted</Th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.items.map((a) => (
+                <Tr key={a.assignment_id}>
+                  <Td>
+                    <Link
+                      href={`/admin/access/assignments/${a.assignment_id}`}
+                      className="font-semibold no-underline hover:underline"
+                    >
+                      {a.principal_type}: {a.principal_ref}
+                    </Link>
+                  </Td>
+                  <Td className="font-medium">{a.role_code}</Td>
+                  <Td className="text-ink-secondary">
+                    <ScopeText scope={a.scope} />
+                  </Td>
+                  <Td>
+                    <StatusPill tone={toneFor(a.status)}>{a.status}</StatusPill>
+                  </Td>
+                  <Td className="whitespace-nowrap text-ink-secondary">
+                    <time dateTime={a.granted_at}>
+                      {new Date(a.granted_at).toISOString().slice(0, 16).replace("T", " ")} UTC
+                    </time>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableCard>
       )}
-      {data?.next_cursor && (
-        <nav aria-label="Pagination">
-          <Link
-            href={`?${new URLSearchParams({ ...sp, cursor: data.next_cursor } as Record<string, string>)}`}
-          >
-            Next page
-          </Link>
-        </nav>
-      )}
-    </section>
+    </>
   );
 }

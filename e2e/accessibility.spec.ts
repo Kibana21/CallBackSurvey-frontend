@@ -103,3 +103,15 @@ test("audit pages and invalid filter state", async ({ page }) => {
   await assertAccessible(page);
   await assertKeyboardAndFocus(page);
 });
+
+// Covers AC-F003-016 (keyboard part): CP-02 worklist and the schema-generated intake form are
+// fully keyboard-reachable in DOM order with a visible focus indicator.
+test("CP-02 worklist and generated intake form keyboard reachability", async ({ page }) => {
+  await signIn(page, "Synthetic Operations Officer", "/cases");
+  await assertAccessible(page);
+  await assertKeyboardAndFocus(page);
+  await page.goto("/cases/new");
+  await assertAccessible(page);
+  await assertKeyboardAndFocus(page);
+  await signOut(page);
+});

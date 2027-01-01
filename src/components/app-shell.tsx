@@ -1,8 +1,10 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { can, type Me } from "@/lib/permissions";
-import { LogoutButton } from "./logout-button";
+import { Header } from "./shell/header";
+import { NAV } from "./shell/nav-config";
+import { Sidebar } from "./shell/sidebar";
 
+/** Application shell: permission-gated sidebar, breadcrumb header, account menu (design-system §4). */
 export function AppShell({
   me,
   synthetic,
@@ -12,51 +14,29 @@ export function AppShell({
   synthetic: boolean;
   children: ReactNode;
 }) {
-  const items = [
-    { href: "/admin/access/roles", label: "Roles & permissions", perm: "access.read" },
-    { href: "/admin/access/assignments", label: "Role assignments", perm: "access.read" },
-    { href: "/admin/audit", label: "Audit search", perm: "audit.read" },
-    { href: "/admin/audit/verify", label: "Audit integrity", perm: "audit.verify" },
-  ].filter((i) => can(me, i.perm));
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(me, i.perm)) })).filter(
+    (g) => g.items.length > 0,
+  );
   return (
     <>
-      <a className="skip-link" href="#main">
+      <a
+        href="#main"
+        className="skip-link absolute -left-[999px] top-2 z-50 rounded-md bg-surface px-3 py-2 text-[13px] font-semibold shadow-[var(--shadow-overlay)] focus:left-2"
+      >
         Skip to main content
       </a>
-      {synthetic && (
-        <p className="env-banner" role="note">
-          Synthetic environment — synthetic identities and data only.
-        </p>
-      )}
-      <header className="topbar">
-        <Link href="/" className="brand">
-          CallBackSurvey
-        </Link>
-        <nav aria-label="User">
-          <Link href="/me">{me.display_name ?? "My access"}</Link>
-          <LogoutButton />
-        </nav>
-      </header>
-      <div className="layout">
-        <nav aria-label="Primary" className="sidenav">
-          {items.length > 0 ? (
-            <>
-              <h2 className="nav-heading">Administration</h2>
-              <ul>
-                {items.map((i) => (
-                  <li key={i.href}>
-                    <Link href={i.href}>{i.label}</Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p>No administration areas are available for your roles.</p>
-          )}
-        </nav>
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
+      <div className="flex min-h-screen">
+        <Sidebar groups={groups} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header displayName={me.display_name} synthetic={synthetic} />
+          <main
+            id="main"
+            tabIndex={-1}
+            className="flex w-full max-w-[1280px] flex-1 flex-col gap-5 p-7 outline-none max-md:p-4"
+          >
+            {children}
+          </main>
+        </div>
       </div>
     </>
   );

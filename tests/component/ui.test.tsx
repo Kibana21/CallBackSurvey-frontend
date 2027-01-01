@@ -6,7 +6,10 @@ import { CsrfProvider } from "@/components/csrf";
 import { validateGrant } from "@/components/grant-form";
 import { problemMessage } from "@/lib/problems";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/",
+}));
 
 const me = (perms: string[]) => ({
   display_name: "Synthetic Auditor",

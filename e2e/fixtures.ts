@@ -5,7 +5,21 @@ import { appendFileSync, mkdirSync } from "node:fs";
 // (AC-F001-012). The scan itself runs in e2e/leak-scan.teardown.ts.
 export const RESPONSES_FILE = ".local/e2e-responses.jsonl";
 
-export const test = base.extend<{ recordResponses: void }>({
+// VAC-09: any CSP violation (or other browser error) reported in the console fails the test.
+const CSP = /Content Security Policy|Refused to (apply|load|execute)/i;
+
+export const test = base.extend<{ recordResponses: void; noCspViolations: void }>({
+  noCspViolations: [
+    async ({ page }, use) => {
+      const violations: string[] = [];
+      page.on("console", (m) => {
+        if (CSP.test(m.text())) violations.push(m.text());
+      });
+      await use();
+      if (violations.length) throw new Error(`CSP violations:\n${violations.join("\n")}`);
+    },
+    { auto: true },
+  ],
   recordResponses: [
     async ({ page }, use) => {
       mkdirSync(".local", { recursive: true });

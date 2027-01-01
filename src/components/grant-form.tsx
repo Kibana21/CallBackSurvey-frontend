@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { problemMessage } from "@/lib/problems";
 import { bffPost, useCsrf } from "./csrf";
+import { Button } from "./ui/button";
+import { Card, SectionLabel } from "./ui/card";
 
 import { ROLES } from "@/lib/roles";
 
@@ -87,95 +89,139 @@ export function GrantForm({ organisationCode }: { organisationCode: string }) {
       </span>
     );
   const describedBy = (k: keyof GrantErrors) => (errors[k] ? `${k}-error` : undefined);
+  const label = "text-[12.5px] font-medium text-ink-2";
   return (
-    <form onSubmit={onSubmit} noValidate aria-describedby={problem ? "form-problem" : undefined}>
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      aria-describedby={problem ? "form-problem" : undefined}
+      className="flex max-w-3xl flex-col gap-5"
+    >
       {problem && (
-        <p id="form-problem" role="alert" className="status status-error">
+        <div
+          id="form-problem"
+          role="alert"
+          className="rounded-[10px] border border-danger-line bg-danger-soft px-3.5 py-3 text-[13px] font-medium text-danger-deep"
+        >
           {problem}
-        </p>
+        </div>
       )}
-      <fieldset>
-        <legend>Principal</legend>
-        <label>
-          <input type="radio" name="principal_type" value="USER" defaultChecked /> User
-        </label>
-        <label>
-          <input type="radio" name="principal_type" value="GROUP" /> Group
-        </label>
-        <label htmlFor="principal_ref">Principal reference (IdP subject or group ID)</label>
-        <input
-          id="principal_ref"
-          name="principal_ref"
-          aria-invalid={!!errors.principal_ref}
-          aria-describedby={describedBy("principal_ref")}
-        />
-        {err("principal_ref")}
-      </fieldset>
-      <label htmlFor="role_code">Role</label>
-      <select
-        id="role_code"
-        name="role_code"
-        defaultValue=""
-        aria-invalid={!!errors.role_code}
-        aria-describedby={describedBy("role_code")}
-      >
-        <option value="" disabled>
-          Choose a role
-        </option>
-        {ROLES.map((r) => (
-          <option key={r}>{r}</option>
-        ))}
-      </select>
-      {err("role_code")}
-      <fieldset>
-        <legend>Scope (organisation {organisationCode}; leave blank for all)</legend>
-        <label htmlFor="markets">Markets</label>
-        <input
-          id="markets"
-          name="markets"
-          placeholder="e.g. SG"
-          aria-invalid={!!errors.markets}
-          aria-describedby={describedBy("markets")}
-        />
-        {err("markets")}
-        <label htmlFor="programs">Programs</label>
-        <input
-          id="programs"
-          name="programs"
-          aria-invalid={!!errors.programs}
-          aria-describedby={describedBy("programs")}
-        />
-        {err("programs")}
-        <label htmlFor="sources">Sources</label>
-        <input
-          id="sources"
-          name="sources"
-          aria-invalid={!!errors.sources}
-          aria-describedby={describedBy("sources")}
-        />
-        {err("sources")}
-      </fieldset>
-      <label htmlFor="reason">Reason</label>
-      <textarea
-        id="reason"
-        name="reason"
-        maxLength={500}
-        aria-invalid={!!errors.reason}
-        aria-describedby={describedBy("reason")}
-      />
-      {err("reason")}
-      <label htmlFor="expires_at">Expiry (optional)</label>
-      <input
-        id="expires_at"
-        name="expires_at"
-        type="datetime-local"
-        aria-invalid={!!errors.expires_at}
-        aria-describedby={describedBy("expires_at")}
-      />
-      {err("expires_at")}
-      <button type="submit" disabled={busy}>
-        {busy ? "Granting…" : "Grant role"}
-      </button>
+      <Card className="flex flex-col gap-4 p-5">
+        <SectionLabel>Principal</SectionLabel>
+        <fieldset className="m-0 flex gap-5 border-0 p-0">
+          <legend className="sr-only">Principal type</legend>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <input
+              type="radio"
+              name="principal_type"
+              value="USER"
+              defaultChecked
+              className="check"
+            />{" "}
+            User
+          </label>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <input type="radio" name="principal_type" value="GROUP" className="check" /> Group
+          </label>
+        </fieldset>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="principal_ref" className={label}>
+            Principal reference (IdP subject or group ID)
+          </label>
+          <input
+            id="principal_ref"
+            name="principal_ref"
+            className="control"
+            aria-invalid={!!errors.principal_ref}
+            aria-describedby={describedBy("principal_ref")}
+          />
+          {err("principal_ref")}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="role_code" className={label}>
+            Role
+          </label>
+          <select
+            id="role_code"
+            name="role_code"
+            defaultValue=""
+            className="control"
+            aria-invalid={!!errors.role_code}
+            aria-describedby={describedBy("role_code")}
+          >
+            <option value="" disabled>
+              Choose a role
+            </option>
+            {ROLES.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+          {err("role_code")}
+        </div>
+      </Card>
+      <Card className="flex flex-col gap-4 p-5">
+        <SectionLabel>Scope (organisation {organisationCode}; leave blank for all)</SectionLabel>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {(
+            [
+              ["markets", "Markets", "e.g. SG"],
+              ["programs", "Programs", ""],
+              ["sources", "Sources", ""],
+            ] as const
+          ).map(([k, l, ph]) => (
+            <div key={k} className="flex flex-col gap-1.5">
+              <label htmlFor={k} className={label}>
+                {l}
+              </label>
+              <input
+                id={k}
+                name={k}
+                placeholder={ph}
+                className="control"
+                aria-invalid={!!errors[k]}
+                aria-describedby={describedBy(k)}
+              />
+              {err(k)}
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Card className="flex flex-col gap-4 p-5">
+        <SectionLabel>Justification</SectionLabel>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="reason" className={label}>
+            Reason
+          </label>
+          <textarea
+            id="reason"
+            name="reason"
+            maxLength={500}
+            className="control"
+            aria-invalid={!!errors.reason}
+            aria-describedby={describedBy("reason")}
+          />
+          {err("reason")}
+        </div>
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <label htmlFor="expires_at" className={label}>
+            Expiry (optional)
+          </label>
+          <input
+            id="expires_at"
+            name="expires_at"
+            type="datetime-local"
+            className="control"
+            aria-invalid={!!errors.expires_at}
+            aria-describedby={describedBy("expires_at")}
+          />
+          {err("expires_at")}
+        </div>
+      </Card>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={busy}>
+          {busy ? "Granting…" : "Grant role"}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -2,4 +2,6 @@
 specs_repository=CallBackSurvey-specs
 base_commit=551646c
 content_tree=db7d4b68f7bd865bda2c3b4a1473b0db633174bf
-note=Reviewed CP-00 tree plus recorded post-acceptance amendments (ADR-015, ADR-016, CP-01 plan revision 2); update to the owner-committed revision when available.
+note=The content_tree above is the CP-01 baseline. CP-02 implements the owner-approved CP-02A baseline recorded below (openapi 0.3.0-proposed, ADR-017/018, F002/F003 rev 0.4.0, data-classification 0.2.0); the specs working tree was uncommitted and hashed with a temporary index. Update to the owner-committed revision when available.
+cp02_base_commit=6444503
+cp02_content_tree=dfc71760440bd87552c65dd38b18fd96d3949fbb  # pragma: allowlist secret

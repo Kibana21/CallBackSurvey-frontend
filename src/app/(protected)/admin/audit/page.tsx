@@ -1,5 +1,13 @@
+import { Search } from "lucide-react";
 import Link from "next/link";
-import { EmptyState, PageHeader, StatusMessage } from "@/components/ui";
+import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Callout, EmptyState } from "@/components/ui/feedback";
+import { Field } from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page";
+import { StatusPill, type Tone } from "@/components/ui/status";
+import { Table, TableCard, Td, Th, Tr } from "@/components/ui/table";
+import { cn } from "@/lib/cn";
 import { backend } from "@/server/backend";
 import { handleStatus, requireSession } from "@/server/page-data";
 
@@ -10,6 +18,11 @@ type Search = {
   correlation_id?: string;
   occurred_from?: string;
   occurred_to?: string;
+};
+const OUTCOME: Record<string, Tone> = {
+  SUCCEEDED: "success",
+  DENIED: "danger",
+  FAILED: "attention",
 };
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -35,91 +48,131 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const data = result?.data;
   const response = result?.response ?? { status: 422 };
   return (
-    <section>
-      <PageHeader title="Audit search" />
-      <StatusMessage kind="info">Audit searches are themselves audited.</StatusMessage>
-      <form method="get" className="filters" aria-label="Filter audit events">
-        <label>
-          Action{" "}
-          <input name="action" defaultValue={sp.action ?? ""} placeholder="e.g. access.denied" />
-        </label>
-        <label>
-          Outcome
-          <select name="outcome" defaultValue={sp.outcome ?? ""}>
-            <option value="">Any</option>
-            <option>SUCCEEDED</option>
-            <option>DENIED</option>
-            <option>FAILED</option>
-          </select>
-        </label>
-        <label>
-          Correlation ID <input name="correlation_id" defaultValue={sp.correlation_id ?? ""} />
-        </label>
-        <label>
-          From{" "}
-          <input type="datetime-local" name="occurred_from" defaultValue={sp.occurred_from ?? ""} />
-        </label>
-        <label>
-          To <input type="datetime-local" name="occurred_to" defaultValue={sp.occurred_to ?? ""} />
-        </label>
-        <button type="submit">Search</button>
-      </form>
+    <>
+      <PageHeader
+        title="Audit search"
+        description="Search the append-only, hash-chained audit log."
+      />
+      <Callout kind="info">Audit searches are themselves audited.</Callout>
+      <Card>
+        <form
+          method="get"
+          aria-label="Filter audit events"
+          className="grid grid-cols-1 items-end gap-3 p-4 md:grid-cols-3 xl:grid-cols-6"
+        >
+          <Field id="action" label="Action">
+            <input
+              id="action"
+              name="action"
+              className="control"
+              defaultValue={sp.action ?? ""}
+              placeholder="e.g. access.denied"
+            />
+          </Field>
+          <Field id="outcome" label="Outcome">
+            <select id="outcome" name="outcome" className="control" defaultValue={sp.outcome ?? ""}>
+              <option value="">Any</option>
+              <option>SUCCEEDED</option>
+              <option>DENIED</option>
+              <option>FAILED</option>
+            </select>
+          </Field>
+          <Field id="correlation_id" label="Correlation ID">
+            <input
+              id="correlation_id"
+              name="correlation_id"
+              className="control"
+              defaultValue={sp.correlation_id ?? ""}
+            />
+          </Field>
+          <Field id="occurred_from" label="From">
+            <input
+              id="occurred_from"
+              type="datetime-local"
+              name="occurred_from"
+              className="control"
+              defaultValue={sp.occurred_from ?? ""}
+            />
+          </Field>
+          <Field id="occurred_to" label="To">
+            <input
+              id="occurred_to"
+              type="datetime-local"
+              name="occurred_to"
+              className="control"
+              defaultValue={sp.occurred_to ?? ""}
+            />
+          </Field>
+          <button type="submit" className={cn(buttonVariants(), "w-full xl:w-auto")}>
+            <Search aria-hidden="true" />
+            Search
+          </button>
+        </form>
+      </Card>
       {response.status === 503 && (
-        <StatusMessage kind="error">
+        <Callout kind="error">
           Audit search is unavailable because the search could not be audited. No results are shown.
-        </StatusMessage>
+        </Callout>
       )}
-      {response.status === 422 && (
-        <StatusMessage kind="error">The filters are invalid.</StatusMessage>
-      )}
+      {response.status === 422 && <Callout kind="error">The filters are invalid.</Callout>}
       {data &&
         (data.items.length === 0 ? (
-          <EmptyState>No audit events match.</EmptyState>
+          <EmptyState title="No audit events match.">
+            Adjust the filters and search again.
+          </EmptyState>
         ) : (
-          <table>
-            <caption className="visually-hidden">Audit events</caption>
-            <thead>
-              <tr>
-                <th scope="col">Sequence</th>
-                <th scope="col">Occurred (UTC)</th>
-                <th scope="col">Action</th>
-                <th scope="col">Outcome</th>
-                <th scope="col">Actor</th>
-                <th scope="col">Correlation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((e) => (
-                <tr key={e.audit_event_id}>
-                  <td>{e.sequence}</td>
-                  <td>
-                    <time dateTime={e.occurred_at}>
-                      {e.occurred_at.slice(0, 19).replace("T", " ")}
-                    </time>
-                  </td>
-                  <td>
-                    <code>{e.action}</code>
-                  </td>
-                  <td>{e.outcome}</td>
-                  <td>
-                    {e.actor_type}
-                    {e.actor_ref ? ` ${e.actor_ref}` : ""}
-                  </td>
-                  <td>{e.correlation_id}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ))}
-      {data?.next_cursor && (
-        <nav aria-label="Pagination">
-          <Link
-            href={`?${new URLSearchParams({ ...sp, cursor: data.next_cursor } as Record<string, string>)}`}
+          <TableCard
+            label="Audit events table"
+            footer={
+              <>
+                <span>Newest first</span>
+                {data.next_cursor && (
+                  <Link
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
+                    href={`?${new URLSearchParams({ ...sp, cursor: data.next_cursor } as Record<string, string>)}`}
+                  >
+                    Older events
+                  </Link>
+                )}
+              </>
+            }
           >
-            Older events
-          </Link>
-        </nav>
-      )}
-    </section>
+            <Table className="min-w-[960px]">
+              <caption className="sr-only">Audit events</caption>
+              <thead>
+                <tr>
+                  <Th>Sequence</Th>
+                  <Th>Occurred (UTC)</Th>
+                  <Th>Action</Th>
+                  <Th>Outcome</Th>
+                  <Th>Actor</Th>
+                  <Th>Correlation</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((e) => (
+                  <Tr key={e.audit_event_id}>
+                    <Td className="font-mono text-[12.5px]">{e.sequence}</Td>
+                    <Td className="whitespace-nowrap text-ink-secondary">
+                      <time dateTime={e.occurred_at}>
+                        {e.occurred_at.slice(0, 19).replace("T", " ")}
+                      </time>
+                    </Td>
+                    <Td className="font-mono text-[12.5px] font-medium">{e.action}</Td>
+                    <Td>
+                      <StatusPill tone={OUTCOME[e.outcome] ?? "neutral"}>{e.outcome}</StatusPill>
+                    </Td>
+                    <Td className="text-ink-secondary">
+                      {e.actor_type}
+                      {e.actor_ref ? ` ${e.actor_ref}` : ""}
+                    </Td>
+                    <Td className="font-mono text-[12px] text-ink-muted">{e.correlation_id}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </TableCard>
+        ))}
+    </>
   );
 }

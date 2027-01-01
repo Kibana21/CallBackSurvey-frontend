@@ -1,13 +1,9 @@
+// Compatibility layer: older imports of "@/components/ui" now render the design-system
+// components (src/components/ui/*). New code should import from the specific modules.
 import type { ReactNode } from "react";
+import { Callout, EmptyState as EmptyStateBase } from "./ui/feedback";
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <header className="page-header">
-      <h1>{title}</h1>
-      {children}
-    </header>
-  );
-}
+export { PageHeader } from "./ui/page";
 
 export function StatusMessage({
   kind,
@@ -16,16 +12,11 @@ export function StatusMessage({
   kind: "info" | "error" | "success";
   children: ReactNode;
 }) {
-  const label = kind === "error" ? "Error:" : kind === "success" ? "Done:" : "Note:";
-  return (
-    <p className={`status status-${kind}`} role={kind === "error" ? "alert" : "status"}>
-      <strong>{label}</strong> {children}
-    </p>
-  );
+  return <Callout kind={kind}>{children}</Callout>;
 }
 
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="empty">{children}</p>;
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return <EmptyStateBase title={children} action={action} />;
 }
 
 export function ScopeText({

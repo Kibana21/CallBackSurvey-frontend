@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { RevokeDialog } from "@/components/revoke-dialog";
-import { PageHeader, ScopeText } from "@/components/ui";
+import { ScopeText } from "@/components/ui";
+import { Card, CardHeader } from "@/components/ui/card";
+import { DetailItem, DetailList, PageHeader } from "@/components/ui/page";
+import { StatusPill, toneFor } from "@/components/ui/status";
 import { can } from "@/lib/permissions";
 import { backend } from "@/server/backend";
 import { handleStatus, loadMe, requireSession } from "@/server/page-data";
@@ -17,39 +20,37 @@ export default async function AssignmentDetail({ params }: { params: Promise<{ i
   if (response.status === 404 || response.status === 422) notFound();
   if (!data) throw new Error("DEPENDENCY_UNAVAILABLE");
   return (
-    <section>
-      <PageHeader title="Role assignment" />
-      <dl className="details">
-        <dt>Principal</dt>
-        <dd>
-          {data.principal_type}: {data.principal_ref}
-        </dd>
-        <dt>Role</dt>
-        <dd>{data.role_code}</dd>
-        <dt>Scope</dt>
-        <dd>
-          <ScopeText scope={data.scope} />
-        </dd>
-        <dt>Status</dt>
-        <dd>{data.status}</dd>
-        <dt>Granted</dt>
-        <dd>
-          {data.granted_at} by {data.granted_by}
-        </dd>
-        <dt>Expires</dt>
-        <dd>{data.expires_at ?? "No expiry"}</dd>
-        {data.revoked_at && (
-          <>
-            <dt>Revoked</dt>
-            <dd>
-              {data.revoked_at} by {data.revoked_by}
-            </dd>
-          </>
+    <>
+      <PageHeader
+        title="Role assignment"
+        meta={<StatusPill tone={toneFor(data.status)}>{data.status}</StatusPill>}
+        description={`${data.principal_type}: ${data.principal_ref}`}
+      >
+        {data.status === "ACTIVE" && can(me, "access.admin") && (
+          <RevokeDialog assignmentId={data.assignment_id} rowVersion={data.row_version} />
         )}
-      </dl>
-      {data.status === "ACTIVE" && can(me, "access.admin") && (
-        <RevokeDialog assignmentId={data.assignment_id} rowVersion={data.row_version} />
-      )}
-    </section>
+      </PageHeader>
+      <Card className="flex flex-col gap-4 p-5" aria-labelledby="ad">
+        <CardHeader id="ad" title="Assignment details" />
+        <DetailList>
+          <DetailItem label="Principal">
+            {data.principal_type}: {data.principal_ref}
+          </DetailItem>
+          <DetailItem label="Role">{data.role_code}</DetailItem>
+          <DetailItem label="Scope">
+            <ScopeText scope={data.scope} />
+          </DetailItem>
+          <DetailItem label="Granted">
+            {data.granted_at} by {data.granted_by}
+          </DetailItem>
+          <DetailItem label="Expires">{data.expires_at ?? "No expiry"}</DetailItem>
+          {data.revoked_at && (
+            <DetailItem label="Revoked">
+              {data.revoked_at} by {data.revoked_by}
+            </DetailItem>
+          )}
+        </DetailList>
+      </Card>
+    </>
   );
 }

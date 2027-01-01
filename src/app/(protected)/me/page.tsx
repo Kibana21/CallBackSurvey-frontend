@@ -1,49 +1,69 @@
-import { EmptyState, PageHeader, ScopeText } from "@/components/ui";
+import { Card, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/feedback";
+import { PageHeader } from "@/components/ui/page";
+import { StatusPill, Tag, toneFor } from "@/components/ui/status";
+import { Table, TableCard, Td, Th, Tr } from "@/components/ui/table";
+import { ScopeText } from "@/components/ui";
 import { loadMe, requireSession } from "@/server/page-data";
 
 export default async function MyAccess() {
   const me = await loadMe(await requireSession());
   return (
-    <section>
-      <PageHeader title="My access" />
-      <h2>Role assignments</h2>
-      {me.role_assignments.length === 0 ? (
-        <EmptyState>You have no role assignments.</EmptyState>
-      ) : (
-        <table>
-          <caption className="visually-hidden">Your role assignments</caption>
-          <thead>
-            <tr>
-              <th scope="col">Role</th>
-              <th scope="col">Scope</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {me.role_assignments.map((a) => (
-              <tr key={a.assignment_id}>
-                <td>{a.role_code}</td>
-                <td>
-                  <ScopeText scope={a.scope} />
-                </td>
-                <td>{a.status}</td>
-              </tr>
+    <>
+      <PageHeader
+        title="My access"
+        description="Your role assignments and the permissions they grant."
+      />
+      <section aria-labelledby="ra" className="flex flex-col gap-3">
+        <h2 id="ra" className="m-0 text-[15px] font-semibold">
+          Role assignments
+        </h2>
+        {me.role_assignments.length === 0 ? (
+          <EmptyState title="You have no role assignments." />
+        ) : (
+          <TableCard label="Your role assignments table">
+            <Table>
+              <caption className="sr-only">Your role assignments</caption>
+              <thead>
+                <tr>
+                  <Th>Role</Th>
+                  <Th>Scope</Th>
+                  <Th>Status</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {me.role_assignments.map((a) => (
+                  <Tr key={a.assignment_id}>
+                    <Td className="font-semibold">{a.role_code}</Td>
+                    <Td className="text-ink-secondary">
+                      <ScopeText scope={a.scope} />
+                    </Td>
+                    <Td>
+                      <StatusPill tone={toneFor(a.status)}>{a.status}</StatusPill>
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </TableCard>
+        )}
+      </section>
+      <Card className="flex flex-col gap-3 p-5" aria-labelledby="ep">
+        <CardHeader id="ep" title="Effective permissions" />
+        {me.effective_permissions.length === 0 ? (
+          <EmptyState title="No permissions." />
+        ) : (
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {me.effective_permissions.map((p) => (
+              <li key={p.permission}>
+                <Tag className="font-mono text-[12px]">
+                  {p.permission} · {p.scope_level}
+                </Tag>
+              </li>
             ))}
-          </tbody>
-        </table>
-      )}
-      <h2>Effective permissions</h2>
-      {me.effective_permissions.length === 0 ? (
-        <EmptyState>No permissions.</EmptyState>
-      ) : (
-        <ul>
-          {me.effective_permissions.map((p) => (
-            <li key={p.permission}>
-              <code>{p.permission}</code> (scope level {p.scope_level})
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+          </ul>
+        )}
+      </Card>
+    </>
   );
 }

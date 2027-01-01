@@ -87,7 +87,50 @@ It contains no business rules, scoring or state transitions. The backend is auth
 Same as the backend `AGENTS.md` §11:
 
 - mapped ACs demonstrated by tests that pass when run locally;
+- the design-system VACs met and screenshots reviewed (§11);
 - `pnpm check` and `pnpm e2e` exit 0 on a clean checkout;
 - generated API types match the pinned specs revision;
 - evidence recorded;
 - owner approval. Agents never self-accept.
+
+## 11. Design system and visual quality (mandatory)
+
+The approved design system `CallBackSurvey-specs/06-ui-ux/design-system.md` ("Harbour", light, crimson accent) applies to every screen. A frontend change is not done until it meets the visual acceptance criteria VAC-01..VAC-10.
+
+- **Stack (owner-authorised):** Tailwind CSS v4 (tokens in the `@theme` block of `src/app/globals.css`), shadcn-pattern components in `src/components/ui/` built on Radix UI where behaviour matters, Lucide React icons, and self-hosted Inter through `next/font/local`. Add no other UI libraries.
+- **Use the shared components.** Build pages from `src/components/ui/`:
+  - `PageHeader`, `Card`, `CardHeader`, `SectionLabel`, `DetailList`;
+  - `TableCard`/`Table`, `StatusPill`/`toneFor`, `Tag`, `Field`;
+  - `Callout`, `EmptyState`, `Skeleton`, `LinkTabs`, `Button`/`buttonVariants`, `DropdownMenu`, `Tooltip`.
+
+  Native controls use `.control` or `.check`; buttons use `Button` or `buttonVariants`. `tests/unit/design-system.test.ts` enforces this (VAC-04).
+
+- **Colours, radii and shadows come only from the tokens.** Never hard-code hex values in components. Status is always shown as text plus colour.
+- **Application shell:** `AppShell`, with a sidebar whose navigation comes from `src/components/shell/nav-config.ts` and is filtered by effective permissions. Add a navigation item only for a delivered feature, with its permission. Never show unavailable features, placeholder screens or fabricated metrics (VAC-10).
+- **CSP stays strict.** Follow these rules:
+  - no `'unsafe-inline'` and no server-rendered `style=` attributes, so no `next/image` for brand assets;
+  - no Radix features that inject `<style>` tags (use the non-modal menu variant);
+  - every route is rendered dynamically so the nonce applies.
+
+  E2E fails on any CSP violation in the browser console (`e2e/fixtures.ts`).
+
+- **The organisation brand slot** (`public/brand/organisation-logo.svg`) is a local recreation used at the owner's request. Replace it with the official asset before any wider use.
+- **Visual review:** after any UI change, run `pnpm e2e`. `e2e/screens.spec.ts` writes full-page screenshots of every screen to `.local/screenshots/` at 1280, 1440 and 1920 px, plus 1024 and 390 px for the key screens. Inspect them by eye before reporting the work as done.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
