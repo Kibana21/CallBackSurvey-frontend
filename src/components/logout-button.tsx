@@ -24,7 +24,7 @@ export function useLogout() {
 
 export function LogoutFailed() {
   return (
-    <span role="alert" className="text-[12.5px] font-medium text-danger">
+    <span role="alert" className="text-small font-medium text-danger">
       Sign-out failed. Reload the page and try again.
     </span>
   );

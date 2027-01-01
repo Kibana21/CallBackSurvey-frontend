@@ -5,7 +5,7 @@ export default function Loading() {
     <div role="status" aria-live="polite" className="flex flex-col gap-5">
       <span className="sr-only">Loading…</span>
       <Skeleton className="h-6 w-64" />
-      <div className="flex flex-col gap-3 rounded-[12px] border border-line bg-surface p-5">
+      <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
         <Skeleton className="w-11/12" />
         <Skeleton className="w-9/12" />
         <Skeleton className="w-10/12" />

@@ -152,13 +152,13 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               <tbody>
                 {data.items.map((e) => (
                   <Tr key={e.audit_event_id}>
-                    <Td className="font-mono text-[12.5px]">{e.sequence}</Td>
+                    <Td className="font-mono text-small">{e.sequence}</Td>
                     <Td className="whitespace-nowrap text-ink-secondary">
                       <time dateTime={e.occurred_at}>
                         {e.occurred_at.slice(0, 19).replace("T", " ")}
                       </time>
                     </Td>
-                    <Td className="font-mono text-[12.5px] font-medium">{e.action}</Td>
+                    <Td className="font-mono text-small font-medium">{e.action}</Td>
                     <Td>
                       <StatusPill tone={OUTCOME[e.outcome] ?? "neutral"}>{e.outcome}</StatusPill>
                     </Td>
@@ -166,7 +166,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                       {e.actor_type}
                       {e.actor_ref ? ` ${e.actor_ref}` : ""}
                     </Td>
-                    <Td className="font-mono text-[12px] text-ink-muted">{e.correlation_id}</Td>
+                    <Td className="font-mono text-caption text-ink-muted">{e.correlation_id}</Td>
                   </Tr>
                 ))}
               </tbody>

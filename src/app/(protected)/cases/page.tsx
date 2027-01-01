@@ -150,7 +150,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         </form>
       </Card>
       {active.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-secondary">
+        <div className="flex flex-wrap items-center gap-2 text-small text-ink-secondary">
           <span>Active filters:</span>
           {active.map(([k, label]) => (
             <Tag key={k}>
@@ -171,7 +171,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           title="No cases match."
           action={
             active.length > 0 ? (
-              <Link href="/cases" className="text-[13px]">
+              <Link href="/cases" className="text-body-sm">
                 Clear all filters
               </Link>
             ) : undefined
@@ -219,14 +219,14 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
                     <div className="flex flex-col items-start gap-1">
                       <Link
                         href={`/cases/${c.case_id}`}
-                        className="whitespace-nowrap font-mono text-[12.5px] font-semibold no-underline hover:underline"
+                        className="whitespace-nowrap font-mono text-small font-semibold no-underline hover:underline"
                       >
                         {c.external_reference_id}
                       </Link>
                       {c.is_synthetic && <Tag>Synthetic</Tag>}
                     </div>
                   </Td>
-                  <Td className="font-mono text-[12.5px]">{c.program_code}</Td>
+                  <Td className="font-mono text-small">{c.program_code}</Td>
                   <Td>{c.source_code}</Td>
                   <Td>{c.market_code}</Td>
                   <Td>

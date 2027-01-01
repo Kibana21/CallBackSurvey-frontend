@@ -76,21 +76,19 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
             <span
               className={cn("flex min-w-0 flex-col", `${narrow}sr-only`, collapsed && "sr-only")}
             >
-              <span className="text-[14.5px] font-bold tracking-[-0.01em]">CallBackSurvey</span>
-              <span className="text-[11.5px] text-ink-muted">Callback operations</span>
+              <span className="text-body font-bold tracking-heading">CallBackSurvey</span>
+              <span className="text-label text-ink-muted">Callback operations</span>
             </span>
           </Link>
         </div>
         <div className={cn("px-3 pt-3", collapsed ? "hidden" : "max-xl:hidden")}>
-          <div className="flex items-center justify-center rounded-lg border border-line-soft bg-surface-muted px-3 py-2">
+          <div className="flex items-center justify-center rounded-control border border-line-soft bg-surface-muted px-3 py-2">
             <OrganisationLogo />
           </div>
         </div>
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 pb-4">
           {groups.length === 0 && (
-            <p
-              className={cn("m-0 px-2.5 pt-4 text-[12.5px] text-ink-muted", collapsed && "sr-only")}
-            >
+            <p className={cn("m-0 px-2.5 pt-4 text-small text-ink-muted", collapsed && "sr-only")}>
               No administration areas are available for your roles.
             </p>
           )}
@@ -98,7 +96,7 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
             <div key={g.label} className="mt-3">
               <h2
                 className={cn(
-                  "m-0 px-2.5 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted",
+                  "m-0 px-2.5 pb-1.5 pt-2 text-label font-semibold uppercase tracking-label text-ink-muted",
                   collapsed ? "sr-only" : "max-xl:sr-only",
                 )}
               >
@@ -113,9 +111,9 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
                       href={i.href}
                       aria-current={on ? "page" : undefined}
                       className={cn(
-                        "flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium no-underline",
+                        "flex min-h-9 items-center gap-2.5 rounded-control px-2.5 text-body-sm font-medium no-underline",
                         on
-                          ? "bg-brand-soft font-semibold text-brand-strong shadow-[inset_3px_0_0_var(--color-brand)]"
+                          ? "bg-brand-soft font-semibold text-brand-strong shadow-nav-active"
                           : "text-ink-2 hover:bg-neutral-soft hover:text-ink",
                       )}
                     >
@@ -142,7 +140,7 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
             aria-pressed={collapsed}
             className={cn(
               buttonVariants({ variant: "ghost" }),
-              "w-full justify-start px-2.5 text-[13px] text-ink-secondary",
+              "w-full justify-start px-2.5 text-body-sm text-ink-secondary",
             )}
           >
             {collapsed ? (

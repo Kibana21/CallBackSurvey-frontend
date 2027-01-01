@@ -15,10 +15,10 @@ export function PageHeader({
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="m-0 text-[22px] font-semibold leading-7 tracking-[-0.01em]">{title}</h1>
+          <h1 className="m-0 text-title font-semibold tracking-heading">{title}</h1>
           {meta}
         </div>
-        {description && <p className="m-0 text-[13.5px] text-ink-secondary">{description}</p>}
+        {description && <p className="m-0 text-body-sm text-ink-secondary">{description}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </header>
@@ -36,8 +36,8 @@ export function DetailList({ children }: { children: ReactNode }) {
 export function DetailItem({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-[12.5px] text-ink-muted">{label}</dt>
-      <dd className="m-0 break-words text-[13.5px] font-medium">{children}</dd>
+      <dt className="text-small text-ink-muted">{label}</dt>
+      <dd className="m-0 break-words text-body-sm font-medium">{children}</dd>
     </div>
   );
 }

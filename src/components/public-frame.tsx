@@ -9,21 +9,21 @@ export function PublicFrame({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-3.5">
           <ProductMark className="size-9" />
           <div className="flex flex-col">
-            <span className="text-[17px] font-semibold tracking-[-0.01em]">CallBackSurvey</span>
-            <span className="text-[12px] text-ink-muted">Callback and survey operations</span>
+            <span className="text-heading font-semibold tracking-heading">CallBackSurvey</span>
+            <span className="text-caption text-ink-muted">Callback and survey operations</span>
           </div>
           <OrganisationLogo className="ml-auto h-10" />
         </div>
         <div className="flex max-w-[460px] flex-col gap-4 max-md:hidden">
-          <p className="m-0 text-[32px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+          <p className="m-0 text-display font-semibold leading-tight tracking-heading text-ink">
             Every callback, traceable from request to review.
           </p>
-          <p className="m-0 text-[15px] leading-relaxed text-ink-secondary">
+          <p className="m-0 text-heading leading-relaxed text-ink-secondary">
             Receive verified callback requests from your systems, run structured surveys, and keep a
             complete, auditable record of every case.
           </p>
         </div>
-        <p className="m-0 text-[12px] text-ink-muted">
+        <p className="m-0 text-caption text-ink-muted">
           Access is limited to authorised staff. Activity is recorded in the audit log.
         </p>
       </section>
@@ -41,10 +41,10 @@ export function PublicFrame({ children }: { children: ReactNode }) {
 export function SystemPage({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <main id="main" className="flex min-h-screen items-center justify-center bg-canvas p-6">
-      <div className="flex w-full max-w-md flex-col items-start gap-4 rounded-[var(--radius-panel)] border border-line bg-surface p-8 shadow-[var(--shadow-card)]">
+      <div className="flex w-full max-w-md flex-col items-start gap-4 rounded-panel border border-line bg-surface p-8 shadow-card">
         <div className="flex items-center gap-3">
           <ProductMark />
-          <span className="text-[14.5px] font-semibold">CallBackSurvey</span>
+          <span className="text-body font-semibold">CallBackSurvey</span>
         </div>
         <span className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-brand-strong [&_svg]:size-5">
           {icon}

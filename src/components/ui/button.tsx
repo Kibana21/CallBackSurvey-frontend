@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] border text-[13.5px] font-semibold no-underline transition-colors disabled:pointer-events-none disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body-sm font-semibold no-underline transition-colors disabled:pointer-events-none disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -17,8 +17,8 @@ export const buttonVariants = cva(
       },
       size: {
         md: "h-9 px-3.5",
-        sm: "h-8 px-2.5 text-[13px]",
-        lg: "h-11 px-5 text-[14px]",
+        sm: "h-8 px-2.5 text-body-sm",
+        lg: "h-11 px-5 text-body",
         icon: "size-9 px-0",
       },
     },

@@ -49,7 +49,7 @@ function ScalarField({
   const invalid = !!errors[pointer];
   const describedBy = invalid ? `${id}-error` : undefined;
   const label = (
-    <label htmlFor={id} className="text-[12.5px] font-medium text-ink-2">
+    <label htmlFor={id} className="text-small font-medium text-ink-2">
       {node.title}
       {required && node.type !== "boolean" ? " (required)" : " (optional)"}
     </label>
@@ -66,7 +66,7 @@ function ScalarField({
           onChange={(e) => onChange(path, e.target.checked)}
           aria-describedby={describedBy}
         />
-        <label htmlFor={id} className="text-[13.5px] text-ink-2">
+        <label htmlFor={id} className="text-body-sm text-ink-2">
           {node.title}
         </label>
         <ErrorText pointer={pointer} errors={errors} />
@@ -180,8 +180,8 @@ function ObjectFields({
   ));
   if (pointer === "") return <>{body}</>;
   return (
-    <fieldset className="m-0 grid min-w-0 grid-cols-1 gap-4 rounded-[10px] border border-line-soft bg-surface-muted/60 p-4 pt-2 md:col-span-2 md:grid-cols-2">
-      <legend className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+    <fieldset className="m-0 grid min-w-0 grid-cols-1 gap-4 rounded-inner border border-line-soft bg-surface-muted/60 p-4 pt-2 md:col-span-2 md:grid-cols-2">
+      <legend className="px-1 text-label font-semibold uppercase tracking-label text-ink-muted">
         {node.title}
       </legend>
       {body}
@@ -206,8 +206,8 @@ function ArrayFields({
         ? false
         : "";
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-[10px] border border-line-soft p-4 pt-2 md:col-span-2">
-      <legend className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-inner border border-line-soft p-4 pt-2 md:col-span-2">
+      <legend className="px-1 text-label font-semibold uppercase tracking-label text-ink-muted">
         {node.title} ({items.length} of at most {node.maxItems})
       </legend>
       <ErrorText pointer={pointer} errors={errors} />

@@ -34,7 +34,7 @@ export function parseGrants(raw: string): { program_code: string; market_code: s
 function ReasonSelect({ id }: { id: string }) {
   return (
     <>
-      <label htmlFor={id} className="text-[12.5px] font-medium text-ink-2">
+      <label htmlFor={id} className="text-small font-medium text-ink-2">
         Reason
       </label>
       <select id={id} name="reason_code" defaultValue="SYNTHETIC_TEST_SETUP" className="control">
@@ -104,7 +104,7 @@ export function RegisterSourceForm({ issuer }: { issuer: string }) {
       {error && (
         <p
           role="alert"
-          className="m-0 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger-deep"
+          className="m-0 rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body-sm font-medium text-danger-deep"
         >
           {error}
         </p>
@@ -112,7 +112,7 @@ export function RegisterSourceForm({ issuer }: { issuer: string }) {
       <Card className="flex flex-col gap-4 p-5">
         <SectionLabel>Identity</SectionLabel>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="source_code" className="text-[12.5px] font-medium text-ink-2">
+          <label htmlFor="source_code" className="text-small font-medium text-ink-2">
             Source code
           </label>
           <input
@@ -125,8 +125,8 @@ export function RegisterSourceForm({ issuer }: { issuer: string }) {
           />
         </div>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-2 text-[12.5px] font-medium text-ink-2">Source type</legend>
-          <label className="flex items-center gap-2.5 text-[13.5px]">
+          <legend className="mb-2 text-small font-medium text-ink-2">Source type</legend>
+          <label className="flex items-center gap-2.5 text-body-sm">
             <input
               type="radio"
               name="source_type"
@@ -136,7 +136,7 @@ export function RegisterSourceForm({ issuer }: { issuer: string }) {
             />
             API (machine credential)
           </label>
-          <label className="flex items-center gap-2.5 text-[13.5px]">
+          <label className="flex items-center gap-2.5 text-body-sm">
             <input
               type="radio"
               name="source_type"
@@ -149,7 +149,7 @@ export function RegisterSourceForm({ issuer }: { issuer: string }) {
         </fieldset>
         {type === "API" && (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="client_id" className="text-[12.5px] font-medium text-ink-2">
+            <label htmlFor="client_id" className="text-small font-medium text-ink-2">
               Machine client id (issuer {issuer})
             </label>
             <input
@@ -165,7 +165,7 @@ export function RegisterSourceForm({ issuer }: { issuer: string }) {
       <Card className="flex flex-col gap-4 p-5">
         <SectionLabel>Access</SectionLabel>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="grants" className="text-[12.5px] font-medium text-ink-2">
+          <label htmlFor="grants" className="text-small font-medium text-ink-2">
             Program grants (PROGRAM_CODE/MARKET, comma-separated)
           </label>
           <input id="grants" name="grants" autoComplete="off" className="control font-mono" />
@@ -207,7 +207,7 @@ export function SourceStatusForm({
       {error && (
         <p
           role="alert"
-          className="m-0 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger-deep"
+          className="m-0 rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body-sm font-medium text-danger-deep"
         >
           {error}
         </p>
@@ -255,13 +255,13 @@ export function SourceGrantsForm({
       {error && (
         <p
           role="alert"
-          className="m-0 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger-deep"
+          className="m-0 rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body-sm font-medium text-danger-deep"
         >
           {error}
         </p>
       )}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="edit-grants" className="text-[12.5px] font-medium text-ink-2">
+        <label htmlFor="edit-grants" className="text-small font-medium text-ink-2">
           Program grants (PROGRAM_CODE/MARKET)
         </label>
         <input

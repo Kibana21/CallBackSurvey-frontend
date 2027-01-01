@@ -105,7 +105,7 @@ The approved design system `CallBackSurvey-specs/06-ui-ux/design-system.md` ("Ha
 
   Native controls use `.control` or `.check`; buttons use `Button` or `buttonVariants`. `tests/unit/design-system.test.ts` enforces this (VAC-04).
 
-- **Colours, radii and shadows come only from the tokens.** Never hard-code hex values in components. Status is always shown as text plus colour.
+- **Typography, colours, radii and shadows come only from the tokens.** Use the type tokens `text-display|title|heading|body|body-sm|small|caption|label` and the named `tracking-*`, `rounded-*` and `shadow-*` tokens. Never use arbitrary values such as `text-[13px]` and never hard-code hex values. `tests/unit/design-system.test.ts` enforces this (VAC-01); documented exceptions live in that file. Register any new token with `tailwind-merge` in `src/lib/cn.ts`. Status is always shown as text plus colour.
 - **Application shell:** `AppShell`, with a sidebar whose navigation comes from `src/components/shell/nav-config.ts` and is filtered by effective permissions. Add a navigation item only for a delivered feature, with its permission. Never show unavailable features, placeholder screens or fabricated metrics (VAC-10).
 - **CSP stays strict.** Follow these rules:
   - no `'unsafe-inline'` and no server-rendered `style=` attributes, so no `next/image` for brand assets;

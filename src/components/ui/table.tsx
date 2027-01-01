@@ -15,12 +15,12 @@ export function TableCard({
   label: string;
 }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+    <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
       <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
         {children}
       </div>
       {footer && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-[13px] text-ink-secondary">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-body-sm text-ink-secondary">
           {footer}
         </div>
       )}
@@ -31,7 +31,7 @@ export function TableCard({
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
     <table
-      className={cn("w-full border-separate border-spacing-0 text-[13.5px]", className)}
+      className={cn("w-full border-separate border-spacing-0 text-body-sm", className)}
       {...props}
     />
   );
@@ -42,7 +42,7 @@ export function Th({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
     <th
       scope="col"
       className={cn(
-        "whitespace-nowrap border-b border-line bg-surface-muted px-4 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.04em] text-ink-muted",
+        "whitespace-nowrap border-b border-line bg-surface-muted px-4 py-2.5 text-left text-label font-semibold uppercase tracking-chip text-ink-muted",
         className,
       )}
       {...props}

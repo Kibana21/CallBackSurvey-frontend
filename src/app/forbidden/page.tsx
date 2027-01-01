@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export default function Forbidden() {
   return (
     <SystemPage icon={<ShieldAlert aria-hidden="true" />}>
-      <h1 className="m-0 text-[20px] font-semibold">Access denied</h1>
-      <p role="alert" className="m-0 text-[14px] text-ink-secondary">
+      <h1 className="m-0 text-title font-semibold">Access denied</h1>
+      <p role="alert" className="m-0 text-body text-ink-secondary">
         You do not have permission to view this page.
       </p>
       <Link href="/" className={buttonVariants({ variant: "secondary" })}>

@@ -46,7 +46,7 @@ export default async function RolesPage() {
               <Tr key={p.code}>
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 whitespace-nowrap border-b border-line-soft bg-surface px-4 py-2.5 text-left font-mono text-[12.5px] font-medium"
+                  className="sticky left-0 z-10 whitespace-nowrap border-b border-line-soft bg-surface px-4 py-2.5 text-left font-mono text-small font-medium"
                 >
                   {p.code}
                 </th>
@@ -57,7 +57,7 @@ export default async function RolesPage() {
                       {g ? (
                         <span
                           title={LEVEL[g.scope_level]}
-                          className="inline-flex min-w-7 justify-center rounded-md bg-brand-soft px-1.5 py-0.5 text-[12px] font-semibold text-brand-strong"
+                          className="inline-flex min-w-7 justify-center rounded-control bg-brand-soft px-1.5 py-0.5 text-caption font-semibold text-brand-strong"
                         >
                           {g.scope_level}
                           {g.staging_only ? "¹" : ""}
@@ -79,8 +79,8 @@ export default async function RolesPage() {
         <CardHeader id="sod" title="Separation-of-duty rules" />
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {roles.data.sod_rules.map((s) => (
-            <li key={s.id} className="flex gap-3 text-[13.5px]">
-              <strong className="w-20 shrink-0 font-mono text-[12.5px]">{s.id}</strong>
+            <li key={s.id} className="flex gap-3 text-body-sm">
+              <strong className="w-20 shrink-0 font-mono text-small">{s.id}</strong>
               <span className="text-ink-secondary">{s.description}</span>
             </li>
           ))}

@@ -19,11 +19,11 @@ export function Field({
 }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-[12.5px] font-medium text-ink-2">
+      <label htmlFor={id} className="text-small font-medium text-ink-2">
         {label}
       </label>
       {children}
-      {hint && !error && <span className="text-[12px] text-ink-muted">{hint}</span>}
+      {hint && !error && <span className="text-caption text-ink-muted">{hint}</span>}
       {error && (
         <span id={`${id}-error`} className="field-error">
           {error}

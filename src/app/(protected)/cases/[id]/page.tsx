@@ -122,7 +122,7 @@ export default async function CaseDetailPage({
                 className="px-5"
                 title="Business context"
                 actions={
-                  <span className="text-[12px] text-ink-muted">
+                  <span className="text-caption text-ink-muted">
                     Protected values need explicit permission
                   </span>
                 }
@@ -142,13 +142,13 @@ export default async function CaseDetailPage({
                   <DetailItem label="Basis">{c.assignment.basis}</DetailItem>
                   <DetailItem label="Effective">{utc(c.assignment.effective_at)}</DetailItem>
                   <DetailItem label="Configuration">
-                    <span className="font-mono text-[12px]">
+                    <span className="font-mono text-caption">
                       {c.assignment.configuration_hash.slice(0, 12)}…
                     </span>
                   </DetailItem>
                 </dl>
               ) : (
-                <p className="m-0 text-[13px] text-ink-secondary">No survey is assigned.</p>
+                <p className="m-0 text-body-sm text-ink-secondary">No survey is assigned.</p>
               )}
             </Card>
           </div>
@@ -173,12 +173,12 @@ export default async function CaseDetailPage({
                   className="relative mt-1.5 size-[11px] shrink-0 rounded-full bg-brand ring-4 ring-brand-soft"
                 />
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <strong className="font-mono text-[12px] font-semibold">{e.event_type}</strong>
-                  <span className="text-[13.5px]">
+                  <strong className="font-mono text-caption font-semibold">{e.event_type}</strong>
+                  <span className="text-body-sm">
                     {e.to_status && `${e.from_status ? `${e.from_status} → ` : ""}${e.to_status}`}
                     {e.code && `${e.to_status ? " · " : ""}${e.code}`}
                   </span>
-                  <span className="text-[12px] text-ink-muted">
+                  <span className="text-caption text-ink-muted">
                     {e.actor_type} · {utc(e.occurred_at)}
                   </span>
                 </div>

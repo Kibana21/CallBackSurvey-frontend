@@ -9,8 +9,8 @@ export default async function NotFound() {
   await connection();
   return (
     <SystemPage icon={<SearchX aria-hidden="true" />}>
-      <h1 className="m-0 text-[20px] font-semibold">Page not found</h1>
-      <p className="m-0 text-[14px] text-ink-secondary">
+      <h1 className="m-0 text-title font-semibold">Page not found</h1>
+      <p className="m-0 text-body text-ink-secondary">
         The page or item does not exist, or it is outside your access.
       </p>
       <Link href="/" className={buttonVariants({ variant: "secondary" })}>

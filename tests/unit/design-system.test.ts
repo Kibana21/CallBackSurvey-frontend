@@ -1,4 +1,9 @@
-// Design-system VAC-04 (06-ui-ux/design-system.md §6): no unstyled native controls. Every
+// Design-system VAC-01 and VAC-04 (06-ui-ux/design-system.md §3, §6).
+// VAC-01: typography, radius and shadow come only from the named tokens in src/app/globals.css
+// (text-display|title|heading|body|body-sm|small|caption|label, tracking-*, rounded-*, shadow-*);
+// no arbitrary Tailwind typography/radius/shadow values, no inline font sizes, and no raw hex
+// colours outside the token file, except the documented exceptions below.
+// VAC-04: no unstyled native controls. Every
 // <input>/<select>/<textarea> uses the shared `.control` / `.check` styles and every raw
 // <button> outside src/components/ui uses the shared buttonVariants (or the Button component).
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -10,6 +15,12 @@ const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => {
     const p = path.join(dir, n);
     return statSync(p).isDirectory() ? files(p) : p.endsWith(".tsx") ? [p] : [];
+  });
+
+const tsFiles = (dir: string): string[] =>
+  readdirSync(dir).flatMap((n) => {
+    const p = path.join(dir, n);
+    return statSync(p).isDirectory() ? tsFiles(p) : /\.ts$/.test(p) ? [p] : [];
   });
 
 /** Opening JSX tags of the given element, up to the closing `>` of the tag (attributes only). */
@@ -29,6 +40,68 @@ function tags(text: string, el: string): string[] {
   }
   return out;
 }
+
+/**
+ * Documented VAC-01 exceptions (design-system.md §3 "Exceptions"). Each entry: file (relative to
+ * src/), the exact allowed text, and why. Keep this list short; review additions in code review.
+ */
+const VAC01_EXCEPTIONS: { file: string; match: string; why: string }[] = [
+  { file: "components/brand.tsx", match: "#fff", why: "product-mark SVG artwork (white stroke)" },
+  { file: "components/brand.tsx", match: "#ffd1d9", why: "product-mark SVG artwork (dot)" },
+];
+
+const VAC01_RULES: [string, RegExp][] = [
+  ["arbitrary font size", /\btext-\[(?:[0-9.]+(?:px|rem|em)|length:[^\]]+)\]/g],
+  ["arbitrary line height", /\bleading-\[[^\]]+\]/g],
+  ["arbitrary letter spacing", /\btracking-\[[^\]]+\]/g],
+  ["arbitrary font weight/family", /\bfont-\[[^\]]+\]/g],
+  ["arbitrary radius", /\brounded(?:-[trblxyse]{1,2})?-\[[^\]]+\]/g],
+  ["arbitrary shadow", /\bshadow-\[[^\]]+\]/g],
+  ["inline font size", /fontSize\s*[:=]|font-size\s*:/g],
+  ["raw hex colour", /(?:fill|stroke|color|background)?=?["'`]?#[0-9a-fA-F]{3,8}\b["'`]?/g],
+];
+
+describe("VAC-01 token-only typography, radius, shadow and colour", () => {
+  const sources = [...files(SRC), ...tsFiles(SRC)].map((p) => ({
+    rel: path.relative(SRC, p),
+    text: readFileSync(p, "utf8"),
+  }));
+  it.each(VAC01_RULES)("no %s outside documented exceptions", (_name, re) => {
+    const hits = sources.flatMap(({ rel, text }) =>
+      [...text.matchAll(re)]
+        .map((m) => m[0])
+        .filter((hit) => !VAC01_EXCEPTIONS.some((e) => e.file === rel && hit.includes(e.match)))
+        .map((hit) => `${rel}: ${hit}`),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it("each rule detects a violation (guard self-test)", () => {
+    const samples = [
+      "text-[13px]",
+      "leading-[22px]",
+      "tracking-[0.1em]",
+      "font-[600]",
+      "rounded-[6px]",
+      "shadow-[0_1px_2px_red]",
+      "style={{ fontSize: 12 }}",
+      'fill="#c8102e"',
+    ];
+    VAC01_RULES.forEach(([name, re], i) => {
+      expect((samples[i] ?? "").match(new RegExp(re.source, "g")), name).not.toBeNull();
+    });
+    const clean = "text-body-sm rounded-card shadow-card";
+    VAC01_RULES.forEach(([, re]) => expect(clean.match(new RegExp(re.source, "g"))).toBeNull());
+  });
+
+  it("globals.css applies only named type tokens", () => {
+    const css = readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+    const applied = [...css.matchAll(/@apply[^;]*/g)].map((m) => m[0]).join("\n");
+    expect(applied.match(/\b(?:text|leading|tracking|rounded|shadow)-\[[^\]]+\]/g) ?? []).toEqual(
+      [],
+    );
+  });
+});
 
 describe("VAC-04 styled controls only", () => {
   const all = files(SRC).map((p) => ({

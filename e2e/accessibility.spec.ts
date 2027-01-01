@@ -12,7 +12,12 @@ async function assertAccessible(page: Page) {
   const serious = results.violations.filter(
     (v) => v.impact === "serious" || v.impact === "critical",
   );
-  expect(serious.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+  // Report the offending selectors and axe's summary so a failure is diagnosable from the log.
+  expect(
+    serious.flatMap((v) =>
+      v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} — ${n.failureSummary ?? ""}`),
+    ),
+  ).toEqual([]);
 }
 
 /** Tab through the page: every visible focusable element must be reached once, in DOM order,

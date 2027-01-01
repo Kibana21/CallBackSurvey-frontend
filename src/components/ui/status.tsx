@@ -44,7 +44,7 @@ export function StatusPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[12px] font-semibold",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-semibold",
         TONES[tone],
         className,
       )}
@@ -59,7 +59,7 @@ export function Tag({ children, className }: { children: ReactNode; className?: 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line bg-neutral-soft px-1.5 py-px text-[11.5px] font-medium text-ink-secondary",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-control border border-line bg-neutral-soft px-1.5 py-px text-label font-medium text-ink-secondary",
         className,
       )}
     >

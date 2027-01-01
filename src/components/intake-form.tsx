@@ -90,7 +90,7 @@ export function IntakeForm({ programs }: { programs: IntakeProgram[] }) {
     setProblem(problemMessage(typeof data.code === "string" ? data.code : undefined));
   }
 
-  const label = "text-[12.5px] font-medium text-ink-2";
+  const label = "text-small font-medium text-ink-2";
   return (
     <form
       onSubmit={onSubmit}
@@ -102,7 +102,7 @@ export function IntakeForm({ programs }: { programs: IntakeProgram[] }) {
         <div
           id="intake-problem"
           role="alert"
-          className="rounded-[10px] border border-danger-line bg-danger-soft px-3.5 py-3 text-[13px] font-medium text-danger-deep"
+          className="rounded-inner border border-danger-line bg-danger-soft px-3.5 py-3 text-body-sm font-medium text-danger-deep"
         >
           {problem}
         </div>
@@ -159,7 +159,7 @@ export function IntakeForm({ programs }: { programs: IntakeProgram[] }) {
                 {errors["#reference"]}
               </span>
             ) : (
-              <span id="reference-hint" className="text-[12px] text-ink-muted">
+              <span id="reference-hint" className="text-caption text-ink-muted">
                 Opaque identifier from the source system; no personal data.
               </span>
             )}
@@ -190,7 +190,7 @@ export function IntakeForm({ programs }: { programs: IntakeProgram[] }) {
           key={key}
           className="m-0 grid min-w-0 grid-cols-1 gap-4 border-0 p-0 md:grid-cols-2"
         >
-          <legend className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <legend className="mb-3 text-label font-semibold uppercase tracking-label text-ink-muted">
             {program.input_schema.title}
           </legend>
           <SchemaFields

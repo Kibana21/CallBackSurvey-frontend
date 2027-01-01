@@ -17,7 +17,7 @@ export function DropdownMenuContent({
       <DropdownMenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-56 rounded-[10px] border border-line bg-surface p-1.5 text-ink shadow-[var(--shadow-overlay)]",
+          "z-50 min-w-56 rounded-inner border border-line bg-surface p-1.5 text-ink shadow-overlay",
           className,
         )}
         {...props}
@@ -33,7 +33,7 @@ export function DropdownMenuItem({
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
-        "flex cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] text-ink no-underline outline-none data-[highlighted]:bg-neutral-soft [&_svg]:size-4",
+        "flex cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 py-2 text-body-sm text-ink no-underline outline-none data-[highlighted]:bg-neutral-soft [&_svg]:size-4",
         className,
       )}
       {...props}

@@ -93,19 +93,19 @@ export default async function Home() {
           <Link
             key={a.href}
             href={a.href}
-            className="group flex min-h-32 flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5 text-ink no-underline shadow-[var(--shadow-card)] hover:border-brand hover:text-ink"
+            className="group flex min-h-32 flex-col gap-2.5 rounded-card border border-line bg-surface p-5 text-ink no-underline shadow-card hover:border-brand hover:text-ink"
           >
-            <span className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand-strong [&_svg]:size-[18px]">
+            <span className="flex size-9 items-center justify-center rounded-control bg-brand-soft text-brand-strong [&_svg]:size-[18px]">
               {a.icon}
             </span>
-            <span className="flex items-center gap-1.5 text-[14.5px] font-semibold">
+            <span className="flex items-center gap-1.5 text-body font-semibold">
               {a.title}
               <ArrowRight
                 aria-hidden="true"
                 className="size-4 opacity-0 transition-opacity group-hover:opacity-100"
               />
             </span>
-            <span className="text-[13px] leading-5 text-ink-secondary">{a.text}</span>
+            <span className="text-body-sm leading-5 text-ink-secondary">{a.text}</span>
           </Link>
         ))}
       </div>
@@ -113,7 +113,7 @@ export default async function Home() {
         <CardHeader
           title="Your access"
           actions={
-            <Link href="/me" className="text-[13px]">
+            <Link href="/me" className="text-body-sm">
               View my access
             </Link>
           }

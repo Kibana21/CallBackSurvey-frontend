@@ -30,7 +30,7 @@ export function Callout({
     <div
       role={role ?? (kind === "error" ? "alert" : "status")}
       className={cn(
-        "flex items-start gap-2.5 rounded-[10px] border px-3.5 py-3 text-[13px] leading-5",
+        "flex items-start gap-2.5 rounded-inner border px-3.5 py-3 text-body-sm leading-5",
         STYLES[kind],
         className,
       )}
@@ -53,9 +53,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-1.5 rounded-[var(--radius-card)] border border-dashed border-line-strong bg-surface px-5 py-6">
-      <p className="empty m-0 text-[14px] font-semibold text-ink">{title}</p>
-      {children && <p className="m-0 text-[13px] text-ink-secondary">{children}</p>}
+    <div className="flex flex-col items-start gap-1.5 rounded-card border border-dashed border-line-strong bg-surface px-5 py-6">
+      <p className="empty m-0 text-body font-semibold text-ink">{title}</p>
+      {children && <p className="m-0 text-body-sm text-ink-secondary">{children}</p>}
       {action}
     </div>
   );
@@ -66,5 +66,5 @@ export function ErrorState({ children }: { children: ReactNode }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("h-3 rounded-md bg-line-soft", className)} />;
+  return <div aria-hidden="true" className={cn("h-3 rounded-control bg-line-soft", className)} />;
 }

@@ -38,7 +38,7 @@ function show(value: unknown): string {
 export function ContextFields({ fields, caption }: { fields: ContextField[]; caption: string }) {
   if (fields.length === 0)
     return (
-      <p className="m-0 px-5 pb-4 text-[13px] text-ink-secondary">
+      <p className="m-0 px-5 pb-4 text-body-sm text-ink-secondary">
         No context fields were supplied.
       </p>
     );
@@ -53,10 +53,10 @@ export function ContextFields({ fields, caption }: { fields: ContextField[]; cap
     <div className="flex flex-col gap-4" aria-label={caption} role="group">
       {groups.map((g) => (
         <div key={g.title} className="flex flex-col gap-1">
-          <h3 className="m-0 px-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <h3 className="m-0 px-5 text-label font-semibold uppercase tracking-label text-ink-muted">
             {g.title}
           </h3>
-          <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+          <table className="w-full border-separate border-spacing-0 text-body-sm">
             <caption className="sr-only">
               {caption}: {g.title}
             </caption>

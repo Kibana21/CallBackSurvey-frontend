@@ -40,14 +40,14 @@ export default async function SourceDetail({ params }: { params: Promise<{ id: s
             <DetailItem label="Version">{data.row_version}</DetailItem>
             <DetailItem label="Machine client">
               {data.identity_binding ? (
-                <span className="font-mono text-[12.5px]">{data.identity_binding.client_id}</span>
+                <span className="font-mono text-small">{data.identity_binding.client_id}</span>
               ) : (
                 "None (manual source)"
               )}
             </DetailItem>
             <DetailItem label="Issuer">
               {data.identity_binding ? (
-                <span className="font-mono text-[12.5px]">{data.identity_binding.issuer}</span>
+                <span className="font-mono text-small">{data.identity_binding.issuer}</span>
               ) : (
                 "—"
               )}
@@ -77,7 +77,7 @@ export default async function SourceDetail({ params }: { params: Promise<{ id: s
             </Card>
             <Card className="flex flex-col gap-3 p-5" aria-labelledby="ss">
               <CardHeader id="ss" title={data.active ? "Disable source" : "Enable source"} />
-              <p className="m-0 text-[13px] text-ink-secondary">
+              <p className="m-0 text-body-sm text-ink-secondary">
                 Takes effect on the very next request, including replays. Audited.
               </p>
               <SourceStatusForm

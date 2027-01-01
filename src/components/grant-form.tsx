@@ -89,7 +89,7 @@ export function GrantForm({ organisationCode }: { organisationCode: string }) {
       </span>
     );
   const describedBy = (k: keyof GrantErrors) => (errors[k] ? `${k}-error` : undefined);
-  const label = "text-[12.5px] font-medium text-ink-2";
+  const label = "text-small font-medium text-ink-2";
   return (
     <form
       onSubmit={onSubmit}
@@ -101,7 +101,7 @@ export function GrantForm({ organisationCode }: { organisationCode: string }) {
         <div
           id="form-problem"
           role="alert"
-          className="rounded-[10px] border border-danger-line bg-danger-soft px-3.5 py-3 text-[13px] font-medium text-danger-deep"
+          className="rounded-inner border border-danger-line bg-danger-soft px-3.5 py-3 text-body-sm font-medium text-danger-deep"
         >
           {problem}
         </div>
@@ -110,7 +110,7 @@ export function GrantForm({ organisationCode }: { organisationCode: string }) {
         <SectionLabel>Principal</SectionLabel>
         <fieldset className="m-0 flex gap-5 border-0 p-0">
           <legend className="sr-only">Principal type</legend>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body-sm">
             <input
               type="radio"
               name="principal_type"
@@ -120,7 +120,7 @@ export function GrantForm({ organisationCode }: { organisationCode: string }) {
             />{" "}
             User
           </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body-sm">
             <input type="radio" name="principal_type" value="GROUP" className="check" /> Group
           </label>
         </fieldset>

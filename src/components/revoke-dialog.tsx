@@ -53,25 +53,25 @@ export function RevokeDialog({
       <dialog
         ref={dialog}
         aria-labelledby="revoke-title"
-        className="m-auto w-[min(92vw,440px)] rounded-[var(--radius-panel)] border border-line bg-surface p-0 text-ink shadow-[var(--shadow-overlay)]"
+        className="m-auto w-[min(92vw,440px)] rounded-panel border border-line bg-surface p-0 text-ink shadow-overlay"
       >
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 p-6">
-          <h2 id="revoke-title" className="m-0 text-[16px] font-semibold">
+          <h2 id="revoke-title" className="m-0 text-heading font-semibold">
             Revoke this assignment?
           </h2>
-          <p className="m-0 text-[13.5px] text-ink-secondary">
+          <p className="m-0 text-body-sm text-ink-secondary">
             The record is kept and the revocation is audited.
           </p>
           {error && (
             <p
               role="alert"
-              className="m-0 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger-deep"
+              className="m-0 rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body-sm font-medium text-danger-deep"
             >
               {error}
             </p>
           )}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="revoke-reason" className="text-[12.5px] font-medium text-ink-2">
+            <label htmlFor="revoke-reason" className="text-small font-medium text-ink-2">
               Reason
             </label>
             <textarea

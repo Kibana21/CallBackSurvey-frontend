@@ -15,7 +15,7 @@ export default async function MyAccess() {
         description="Your role assignments and the permissions they grant."
       />
       <section aria-labelledby="ra" className="flex flex-col gap-3">
-        <h2 id="ra" className="m-0 text-[15px] font-semibold">
+        <h2 id="ra" className="m-0 text-heading font-semibold">
           Role assignments
         </h2>
         {me.role_assignments.length === 0 ? (
@@ -56,7 +56,7 @@ export default async function MyAccess() {
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {me.effective_permissions.map((p) => (
               <li key={p.permission}>
-                <Tag className="font-mono text-[12px]">
+                <Tag className="font-mono text-caption">
                   {p.permission} · {p.scope_level}
                 </Tag>
               </li>

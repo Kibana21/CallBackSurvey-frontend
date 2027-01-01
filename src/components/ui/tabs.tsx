@@ -17,7 +17,7 @@ export function LinkTabs({
           href={i.href}
           aria-current={i.active ? "page" : undefined}
           className={cn(
-            "-mb-px border-b-2 px-3.5 py-2.5 text-[13.5px] font-medium no-underline",
+            "-mb-px border-b-2 px-3.5 py-2.5 text-body-sm font-medium no-underline",
             i.active
               ? "border-brand font-semibold text-brand-strong"
               : "border-transparent text-ink-secondary hover:text-ink",

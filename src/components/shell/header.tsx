@@ -39,7 +39,7 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 flex h-15 shrink-0 items-center gap-4 border-b-2 border-brand bg-surface px-7 max-md:px-4">
       <nav aria-label="Breadcrumb" className="min-w-0">
-        <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-[13.5px]">
+        <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-body-sm">
           {crumbs.map((c, i) => {
             const last = i === crumbs.length - 1;
             return (
@@ -65,7 +65,7 @@ export function Header({
         {synthetic && (
           <p
             role="note"
-            className="m-0 rounded-full border border-attention-line bg-attention-soft px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.06em] text-attention max-sm:hidden"
+            className="m-0 rounded-full border border-attention-line bg-attention-soft px-2.5 py-0.5 text-label font-semibold tracking-chip text-attention max-sm:hidden"
           >
             <span aria-hidden="true">SYNTHETIC · LOCAL</span>
             <span className="sr-only">
@@ -78,11 +78,11 @@ export function Header({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             aria-label={`Account menu for ${displayName ?? "current user"}`}
-            className="flex h-10 items-center gap-2.5 rounded-full border border-line bg-surface py-0 pl-1 pr-2.5 text-[13px] font-medium text-ink hover:bg-surface-muted"
+            className="flex h-10 items-center gap-2.5 rounded-full border border-line bg-surface py-0 pl-1 pr-2.5 text-body-sm font-medium text-ink hover:bg-surface-muted"
           >
             <span
               aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-[12px] font-bold text-brand-strong"
+              className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-caption font-bold text-brand-strong"
             >
               {initials(displayName)}
             </span>
@@ -91,8 +91,8 @@ export function Header({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <div className="px-2.5 pb-2 pt-1.5">
-              <p className="m-0 text-[13.5px] font-semibold">{displayName ?? "Signed in"}</p>
-              <p className="m-0 text-[12px] text-ink-muted">Signed in to CallBackSurvey</p>
+              <p className="m-0 text-body-sm font-semibold">{displayName ?? "Signed in"}</p>
+              <p className="m-0 text-caption text-ink-muted">Signed in to CallBackSurvey</p>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>

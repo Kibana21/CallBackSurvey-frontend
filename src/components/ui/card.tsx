@@ -4,10 +4,7 @@ import { cn } from "@/lib/cn";
 export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={cn(
-        "rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]",
-        className,
-      )}
+      className={cn("rounded-card border border-line bg-surface shadow-card", className)}
       {...props}
     />
   );
@@ -29,7 +26,7 @@ export function SectionLabel({
     <Tag
       id={id}
       className={cn(
-        "m-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted",
+        "m-0 text-label font-semibold uppercase tracking-label text-ink-muted",
         className,
       )}
     >

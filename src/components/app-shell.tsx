@@ -21,7 +21,7 @@ export function AppShell({
     <>
       <a
         href="#main"
-        className="skip-link absolute -left-[999px] top-2 z-50 rounded-md bg-surface px-3 py-2 text-[13px] font-semibold shadow-[var(--shadow-overlay)] focus:left-2"
+        className="skip-link absolute -left-[999px] top-2 z-50 rounded-control bg-surface px-3 py-2 text-body-sm font-semibold shadow-overlay focus:left-2"
       >
         Skip to main content
       </a>

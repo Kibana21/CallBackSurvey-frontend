@@ -73,7 +73,7 @@ export default async function SourcesPage({
                     <div className="flex flex-col items-start gap-1">
                       <Link
                         href={`/admin/sources/${s.source_id}`}
-                        className="font-mono text-[12.5px] font-semibold no-underline hover:underline"
+                        className="font-mono text-small font-semibold no-underline hover:underline"
                       >
                         {s.source_code}
                       </Link>
@@ -88,7 +88,7 @@ export default async function SourcesPage({
                       {s.active ? "Active" : "Disabled"}
                     </StatusPill>
                   </Td>
-                  <Td className="font-mono text-[12px] text-ink-secondary">
+                  <Td className="font-mono text-caption text-ink-secondary">
                     {s.identity_binding?.client_id ?? "—"}
                   </Td>
                   <Td>

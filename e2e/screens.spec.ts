@@ -50,8 +50,14 @@ test("screens: supervisor overview, cases and context", async ({ page }) => {
   await page.goto("/cases?external_reference_id=NO-SUCH-REF");
   await shoot(page, "22-cases-empty", [SIZES[1]]);
   await page.goto("/cases");
-  const first = page.getByRole("table", { name: "Callback cases" }).getByRole("link").first();
-  const href = (await first.getAttribute("href"))!;
+  // Open a case that can still be cancelled (not CANCELLED), so the dialog can be captured.
+  const open = page
+    .getByRole("table", { name: "Callback cases" })
+    .getByRole("row")
+    .filter({ hasText: "PENDING_ASSIGNMENT" })
+    .first()
+    .getByRole("link");
+  const href = (await open.getAttribute("href"))!;
   await page.goto(href);
   await shoot(page, "23-case-detail", [...SIZES, ...ADAPTIVE]);
   await page.goto(`${href}?tab=timeline`);
@@ -60,11 +66,15 @@ test("screens: supervisor overview, cases and context", async ({ page }) => {
   await shoot(page, "25-case-context", [SIZES[1]]);
   await page.goto(href);
   const cancel = page.getByRole("button", { name: "Cancel case" });
-  if (await cancel.isVisible()) {
-    await cancel.click();
-    await shoot(page, "26-cancel-dialog", [SIZES[1]]);
-    await page.keyboard.press("Escape");
-  }
+  await expect(cancel).toBeVisible();
+  await cancel.click();
+  const dialog = page.getByRole("dialog", { name: "Cancel this case?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Reason")).toBeVisible();
+  // Viewport (not full-page) capture: the modal is positioned in the viewport.
+  await page.screenshot({ path: `${OUT}/26-cancel-dialog-1440.png` });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden(); // the case is not cancelled by the screenshot journey
   await signOut(page);
 });
 

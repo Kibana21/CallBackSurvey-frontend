@@ -12,7 +12,7 @@ export function Tooltip({ content, children }: { content: ReactNode; children: R
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content
             sideOffset={6}
-            className="z-50 max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-[12px] leading-4 text-white shadow-[var(--shadow-overlay)]"
+            className="z-50 max-w-64 rounded-control bg-ink px-2.5 py-1.5 text-caption leading-4 text-white shadow-overlay"
           >
             {content}
           </TooltipPrimitive.Content>
