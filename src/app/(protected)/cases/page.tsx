@@ -4,10 +4,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Callout, EmptyState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
+import { RecheckDialog } from "@/components/recheck-dialog";
 import { PageHeader } from "@/components/ui/page";
 import { StatusPill, Tag, toneFor } from "@/components/ui/status";
 import { Table, TableCard, Td, Th, Tr } from "@/components/ui/table";
 import type { components } from "@/lib/api/schema";
+import { caseStatusLabel } from "@/lib/labels";
 import { can } from "@/lib/permissions";
 import { backend } from "@/server/backend";
 import { handleStatus, loadMe, requireSession } from "@/server/page-data";
@@ -60,6 +62,13 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     params: { query },
   });
   handleStatus(response.status);
+  // Supervisors can re-check the waiting cases of a program (never automatic).
+  const recheck =
+    can(me, "case.reassign") && can(me, "program.read")
+      ? await backend(session.accessToken).GET("/api/v1/programs", {
+          params: { query: { limit: 100 } },
+        })
+      : null;
   const active = (
     [
       ["status", "Status"],
@@ -75,6 +84,11 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         title="Callback cases"
         description="Cases in your scope, newest first. Business context is masked here; open a case for details."
       >
+        {recheck?.data && recheck.data.items.length > 0 && (
+          <RecheckDialog
+            programs={recheck.data.items.map((p) => ({ id: p.program_id, title: p.title }))}
+          />
+        )}
         {can(me, "case.create") && (
           <Link className={buttonVariants()} href="/cases/new">
             <PlusCircle aria-hidden="true" />
@@ -108,7 +122,9 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
             <select id="status" name="status" className="control" defaultValue={sp.status ?? ""}>
               <option value="">Any status</option>
               {STATUSES.map((st) => (
-                <option key={st}>{st}</option>
+                <option key={st} value={st}>
+                  {caseStatusLabel(st)}
+                </option>
               ))}
             </select>
           </Field>
@@ -154,7 +170,10 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           <span>Active filters:</span>
           {active.map(([k, label]) => (
             <Tag key={k}>
-              {label}: {String(query[k as keyof typeof query])}
+              {label}:{" "}
+              {k === "status"
+                ? caseStatusLabel(String(query.status))
+                : String(query[k as keyof typeof query])}
             </Tag>
           ))}
         </div>
@@ -229,9 +248,14 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
                   <Td className="font-mono text-small">{c.program_code}</Td>
                   <Td>{c.source_code}</Td>
                   <Td>{c.market_code}</Td>
-                  <Td>
+                  <Td className="max-w-44">
                     <div className="flex flex-col items-start gap-1">
-                      <StatusPill tone={toneFor(c.status)}>{c.status}</StatusPill>
+                      <StatusPill
+                        tone={toneFor(c.status)}
+                        className="whitespace-normal rounded-control text-left"
+                      >
+                        {caseStatusLabel(c.status)}
+                      </StatusPill>
                       {c.cancel_requested_at && <Tag>Cancel requested</Tag>}
                     </div>
                   </Td>

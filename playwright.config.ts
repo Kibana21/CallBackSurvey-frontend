@@ -23,7 +23,16 @@ const apiEnv = {
   AUTH_MACHINE_CLIENTS: "",
   CONTEXT_KEK: ephemeral("e2e-kek"),
   DEDUPE_HMAC_KEY: ephemeral("e2e-hmac"),
+  // BROWSER-TEST-ONLY OVERRIDE. The automated journeys open pages many times faster than a
+  // person can, so the per-person limit is raised for this test process only. It is not the
+  // application's limit: the default (300 per minute) is unchanged everywhere else. It says
+  // nothing about realistic use either; that is shown separately by `e2e/paced` (run with
+  // E2E_RATE_LIMIT=300, a human-paced journey under the normal limit) and by the backend
+  // rate-limit tests. Owner decision, Milestone 2 closure.
+  RATE_LIMIT_PER_MINUTE: process.env.E2E_RATE_LIMIT ?? "3000",
 };
+// The human-paced evidence run: only the paced journey, under the normal limit.
+const paced = process.env.E2E_RATE_LIMIT !== undefined;
 export const ABSOLUTE_SECONDS = 45;
 
 export default defineConfig({
@@ -36,7 +45,24 @@ export default defineConfig({
   globalSetup: "./e2e/leak-setup.ts",
   globalTeardown: "./e2e/leak-scan.teardown.ts",
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: paced
+    ? [{ name: "paced", testMatch: /paced\/.*\.spec\.ts/, use: { ...devices["Desktop Chrome"] } }]
+    : [
+        {
+          name: "chromium",
+          testIgnore: [/m3\/.*\.spec\.ts/, /paced\/.*\.spec\.ts/],
+          use: { ...devices["Desktop Chrome"] },
+        },
+        // Milestone 3 runs after every earlier journey: its first step loads the survey
+        // selection fixtures (through the lifecycle services) on top of what those journeys
+        // published, so the earlier tests keep the world they were written for.
+        {
+          name: "m3",
+          testMatch: /m3\/.*\.spec\.ts/,
+          dependencies: ["chromium"],
+          use: { ...devices["Desktop Chrome"] },
+        },
+      ],
   webServer: [
     {
       command: `cd "${backend}" && APP_ENV=test ${uv} callbacksurvey test-db prepare-e2e && (APP_ENV=test ${uv} callbacksurvey serve 2>&1 | tee "${path.resolve(".local/e2e-api.log")}")`,
@@ -59,8 +85,10 @@ export default defineConfig({
       env: {
         APP_ENV: "test",
         BACKEND_BASE_URL: `http://127.0.0.1:${API_PORT}`,
-        SESSION_IDLE_SECONDS: String(IDLE_SECONDS),
-        SESSION_ABSOLUTE_SECONDS: String(ABSOLUTE_SECONDS),
+        // The session tests need very short sessions. The human-paced run is about a person
+        // working for several minutes, so it uses ordinary session lengths.
+        SESSION_IDLE_SECONDS: paced ? "900" : String(IDLE_SECONDS),
+        SESSION_ABSOLUTE_SECONDS: paced ? "3600" : String(ABSOLUTE_SECONDS),
       },
     },
   ],

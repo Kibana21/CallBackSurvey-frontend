@@ -6,6 +6,7 @@ import { problemMessage } from "@/lib/problems";
 import { UserMinus } from "lucide-react";
 import { bffPost, useCsrf } from "./csrf";
 import { Button } from "./ui/button";
+import { Dialog } from "./ui/dialog";
 
 export function RevokeDialog({
   assignmentId,
@@ -50,48 +51,32 @@ export function RevokeDialog({
         <UserMinus aria-hidden="true" />
         Revoke assignment
       </Button>
-      <dialog
-        ref={dialog}
-        aria-labelledby="revoke-title"
-        className="m-auto w-[min(92vw,440px)] rounded-panel border border-line bg-surface p-0 text-ink shadow-overlay"
-      >
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 p-6">
-          <h2 id="revoke-title" className="m-0 text-heading font-semibold">
-            Revoke this assignment?
-          </h2>
-          <p className="m-0 text-body-sm text-ink-secondary">
-            The record is kept and the revocation is audited.
-          </p>
-          {error && (
-            <p
-              role="alert"
-              className="m-0 rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body-sm font-medium text-danger-deep"
-            >
-              {error}
-            </p>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="revoke-reason" className="text-small font-medium text-ink-2">
-              Reason
-            </label>
-            <textarea
-              id="revoke-reason"
-              name="reason"
-              maxLength={500}
-              required
-              className="control"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
+      <Dialog
+        dialogRef={dialog}
+        titleId="revoke-title"
+        title="Revoke this assignment?"
+        description="The record is kept and the revocation is audited."
+        error={error}
+        onSubmit={onSubmit}
+        size="sm"
+        actions={
+          <>
             <Button type="button" variant="secondary" onClick={() => dialog.current?.close()}>
               Cancel
             </Button>
             <Button type="submit" variant="danger-solid" disabled={busy}>
               {busy ? "Revoking…" : "Confirm revoke"}
             </Button>
-          </div>
-        </form>
-      </dialog>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="revoke-reason" className="text-small font-medium text-ink-2">
+            Reason
+          </label>
+          <textarea id="revoke-reason" name="reason" maxLength={500} required className="control" />
+        </div>
+      </Dialog>
     </>
   );
 }

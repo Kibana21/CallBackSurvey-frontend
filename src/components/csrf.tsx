@@ -25,5 +25,12 @@ export async function bffPost(
     credentials: "same-origin",
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.status === 429) {
+    // The service asked this person to slow down. Say so, with the wait it gave; the request is
+    // not sent again for them.
+    data.code = "RATE_LIMITED";
+    const wait = Number.parseInt(res.headers.get("retry-after") ?? "", 10);
+    if (Number.isFinite(wait)) data.retry_after_seconds = wait;
+  }
   return { status: res.status, data };
 }

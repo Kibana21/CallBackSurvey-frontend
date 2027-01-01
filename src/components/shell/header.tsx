@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/cn";
 import { breadcrumbsFor } from "./nav-config";
 
 function initials(name: string | null): string {
@@ -43,7 +44,14 @@ export function Header({
           {crumbs.map((c, i) => {
             const last = i === crumbs.length - 1;
             return (
-              <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
+              <li
+                key={`${c.label}-${i}`}
+                // A narrow screen has room for where you are and the level above it.
+                className={cn(
+                  "flex items-center gap-1.5",
+                  i < crumbs.length - 2 && "max-md:hidden",
+                )}
+              >
                 {last ? (
                   <span aria-current="page" className="font-semibold text-ink">
                     {c.label}

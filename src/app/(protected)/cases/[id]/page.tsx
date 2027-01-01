@@ -10,9 +10,21 @@ import { DetailItem, DetailList, PageHeader } from "@/components/ui/page";
 import { StatusPill, Tag, toneFor } from "@/components/ui/status";
 import { LinkTabs } from "@/components/ui/tabs";
 import type { components } from "@/lib/api/schema";
+import {
+  ASSIGNMENT_BASIS_LABELS,
+  assignmentBasisLabel,
+  caseStatusLabel,
+  type Availability,
+  PENDING_REASON_LABELS,
+  pendingReasonLabel,
+} from "@/lib/labels";
+import { WhyThisSurvey, type Decision } from "@/components/why-this-survey";
+import { calculatedFields, customerFields } from "@/lib/conditions";
 import { can } from "@/lib/permissions";
-import { backend } from "@/server/backend";
+import { backend, backendJson } from "@/server/backend";
 import { handleStatus, loadMe, requireSession } from "@/server/page-data";
+import { peopleNames } from "@/server/people";
+import { loadProgramVersion, loadPrograms } from "@/server/studio-data";
 
 type Detail = components["schemas"]["CaseDetail"];
 const CANCELLABLE = new Set(["PENDING_ASSIGNMENT", "READY", "IN_PROGRESS"]);
@@ -48,13 +60,40 @@ export default async function CaseDetailPage({
         })
       : null;
   const canCancel = can(me, "case.cancel") && CANCELLABLE.has(c.status) && c.cancellation === null;
+  // Why this survey: the stored decisions (summaries only; no customer value) and, where the
+  // viewer may read programs, the field names that make the explanation readable.
+  type DecisionPage = {
+    items: Decision[];
+    pinned_survey_version_status: Availability | null;
+    has_attempt: boolean;
+    selectable_surveys: { survey_code: string; title: string | null; selectable: boolean }[];
+  };
+  const [decisions, programVersion, programs] =
+    tab === "summary"
+      ? await Promise.all([
+          backendJson<DecisionPage>(
+            session.accessToken,
+            "GET",
+            `/api/v1/callback-cases/${c.case_id}/assignment-decisions?limit=25`,
+          ),
+          can(me, "program.read")
+            ? loadProgramVersion(session.accessToken, c.program_version_id)
+            : Promise.resolve(null),
+          can(me, "program.read") ? loadPrograms(session.accessToken) : Promise.resolve([]),
+        ])
+      : [null, null, []];
+  const why = decisions?.status === 200 ? decisions.data : null;
+  const pinned = why?.pinned_survey_version_status ?? null;
+  const programTitle =
+    programs.find((x) => x.code === c.program_code)?.title ??
+    `${c.program_code} · ${c.market_code}`;
   return (
     <>
       <PageHeader
         title={`Case ${c.external_reference_id}`}
         meta={
           <>
-            <StatusPill tone={toneFor(c.status)}>{c.status}</StatusPill>
+            <StatusPill tone={toneFor(c.status)}>{caseStatusLabel(c.status)}</StatusPill>
             {c.is_synthetic && <Tag>Synthetic</Tag>}
           </>
         }
@@ -76,10 +115,26 @@ export default async function CaseDetailPage({
           This reference was already submitted with identical content; the existing case is shown.
         </Callout>
       )}
+      {pinned && pinned !== "AVAILABLE" && (
+        <Callout kind="warning" role="status">
+          <strong>
+            {pinned === "ON_HOLD"
+              ? "The survey version this case uses is on hold. No call can start for this case."
+              : "The survey version this case uses was withdrawn. No call can start for this case."}
+          </strong>{" "}
+          {why?.has_attempt
+            ? pinned === "ON_HOLD"
+              ? "A call attempt exists, so the survey cannot be changed: wait for the hold to be released, or cancel the case and submit the request again."
+              : "A call attempt exists, so the survey cannot be changed: cancel the case and submit the request again."
+            : pinned === "ON_HOLD"
+              ? "A supervisor can reassign it to another survey, or wait for the hold to be released."
+              : "A supervisor can reassign it to another survey."}
+        </Callout>
+      )}
       {c.assignment === null && (
         <Callout kind="warning" role="status">
-          <strong>Assignment unresolved — this case cannot start.</strong>{" "}
-          {c.assignment_reason ? `Reason: ${c.assignment_reason}.` : ""}
+          <strong>Waiting for survey assignment — this case cannot start.</strong>{" "}
+          {c.assignment_reason ? `${pendingReasonLabel(c.assignment_reason)}.` : ""}
         </Callout>
       )}
       <LinkTabs
@@ -139,7 +194,9 @@ export default async function CaseDetailPage({
               {c.assignment ? (
                 <dl className="m-0 grid grid-cols-2 gap-3">
                   <DetailItem label="Survey">{c.assignment.survey_code}</DetailItem>
-                  <DetailItem label="Basis">{c.assignment.basis}</DetailItem>
+                  <DetailItem label="Why this survey">
+                    {assignmentBasisLabel(c.assignment.basis)}
+                  </DetailItem>
                   <DetailItem label="Effective">{utc(c.assignment.effective_at)}</DetailItem>
                   <DetailItem label="Configuration">
                     <span className="font-mono text-caption">
@@ -151,6 +208,34 @@ export default async function CaseDetailPage({
                 <p className="m-0 text-body-sm text-ink-secondary">No survey is assigned.</p>
               )}
             </Card>
+            {why ? (
+              <WhyThisSurvey
+                caseId={c.case_id}
+                rowVersion={c.row_version}
+                status={c.status}
+                programTitle={programTitle}
+                assignmentId={c.assignment?.assignment_id ?? null}
+                decisions={why.items}
+                hasAttempt={why.has_attempt}
+                selectable={why.selectable_surveys}
+                fields={
+                  programVersion
+                    ? [
+                        ...customerFields(programVersion.input_schema),
+                        ...calculatedFields(programVersion.program_document),
+                      ]
+                    : []
+                }
+                names={peopleNames(why.items.map((d) => d.actor_ref))}
+                myPrincipalId={me.principal_id}
+                canReassign={can(me, "case.reassign")}
+                canSeeDetail={can(me, "case.read_context")}
+              />
+            ) : (
+              <Callout kind="error">
+                The explanation of the survey assignment is temporarily unavailable.
+              </Callout>
+            )}
           </div>
         </div>
       ) : !timeline?.data ? (
@@ -175,8 +260,10 @@ export default async function CaseDetailPage({
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <strong className="font-mono text-caption font-semibold">{e.event_type}</strong>
                   <span className="text-body-sm">
-                    {e.to_status && `${e.from_status ? `${e.from_status} → ` : ""}${e.to_status}`}
-                    {e.code && `${e.to_status ? " · " : ""}${e.code}`}
+                    {e.to_status &&
+                      `${e.from_status ? `${caseStatusLabel(e.from_status)} → ` : ""}${caseStatusLabel(e.to_status)}`}
+                    {e.code &&
+                      `${e.to_status ? " · " : ""}${PENDING_REASON_LABELS[e.code] ?? ASSIGNMENT_BASIS_LABELS[e.code] ?? e.code}`}
                   </span>
                   <span className="text-caption text-ink-muted">
                     {e.actor_type} · {utc(e.occurred_at)}

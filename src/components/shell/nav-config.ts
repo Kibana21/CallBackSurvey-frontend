@@ -1,7 +1,18 @@
 // Navigation: only delivered features; each entry is gated by an effective permission
 // (usability only; the backend enforces authorisation).
 export type NavIcon =
-  "cases" | "intake" | "sources" | "roles" | "assignments" | "audit" | "integrity";
+  | "cases"
+  | "intake"
+  | "approvals"
+  | "programs"
+  | "studio"
+  | "library"
+  | "selection"
+  | "sources"
+  | "roles"
+  | "assignments"
+  | "audit"
+  | "integrity";
 export type NavItem = { href: string; label: string; perm: string; icon: NavIcon };
 export type NavGroup = { label: string; items: NavItem[] };
 export type Crumb = { label: string; href?: string };
@@ -13,6 +24,24 @@ export const NAV: NavGroup[] = [
       { href: "/cases", label: "Callback cases", perm: "case.read", icon: "cases" },
       { href: "/cases/new", label: "New synthetic intake", perm: "case.create", icon: "intake" },
     ],
+  },
+  // Authoring: Survey Studio and the Module library (Milestone 2), Survey selection (Milestone 3).
+  // Navigation shows delivered features only (navigation.md, VAC-10).
+  {
+    label: "Authoring",
+    items: [
+      { href: "/studio", label: "Survey Studio", perm: "survey.read", icon: "studio" },
+      { href: "/library", label: "Module library", perm: "survey.read", icon: "library" },
+      { href: "/selection", label: "Survey selection", perm: "program.read", icon: "selection" },
+    ],
+  },
+  {
+    label: "Review",
+    items: [{ href: "/approvals", label: "Approvals", perm: "survey.read", icon: "approvals" }],
+  },
+  {
+    label: "Program setup",
+    items: [{ href: "/setup/programs", label: "Programs", perm: "program.read", icon: "programs" }],
   },
   {
     label: "Administration",
@@ -47,7 +76,53 @@ const CASES: Crumb = { label: "Callback cases", href: "/cases" };
 const SOURCES: Crumb = { label: "Source systems", href: "/admin/sources" };
 const ASSIGN: Crumb = { label: "Role assignments", href: "/admin/access/assignments" };
 
+const REVIEW: Crumb = { label: "Review" };
+const APPROVALS: Crumb = { label: "Approvals", href: "/approvals" };
+const SETUP: Crumb = { label: "Program setup" };
+const PROGRAMS: Crumb = { label: "Programs", href: "/setup/programs" };
+const program = (m: RegExpMatchArray): Crumb => ({
+  label: "Program",
+  href: `/setup/programs/${m[1]}`,
+});
+
+const AUTHORING: Crumb = { label: "Authoring" };
+const STUDIO: Crumb = { label: "Survey Studio", href: "/studio" };
+const LIBRARY: Crumb = { label: "Module library", href: "/library" };
+const SELECTION: Crumb = { label: "Survey selection", href: "/selection" };
+
 const ROUTES: [RegExp, (m: RegExpMatchArray) => Crumb[]][] = [
+  [/^\/studio$/, () => [AUTHORING, { label: "Survey Studio" }]],
+  [/^\/studio\/surveys\/[^/]+$/, () => [AUTHORING, STUDIO, { label: "Survey" }]],
+  [/^\/studio\/styles\/[^/]+$/, () => [AUTHORING, STUDIO, { label: "Conversation style" }]],
+  [/^\/library$/, () => [AUTHORING, { label: "Module library" }]],
+  [/^\/library\/[^/]+$/, () => [AUTHORING, LIBRARY, { label: "Library module" }]],
+  [/^\/selection$/, () => [AUTHORING, { label: "Survey selection" }]],
+  [/^\/selection\/[^/]+$/, () => [AUTHORING, SELECTION, { label: "Rules" }]],
+  [
+    /^\/selection\/([^/]+)\/simulator$/,
+    (m) => [
+      AUTHORING,
+      SELECTION,
+      { label: "Rules", href: `/selection/${m[1]}` },
+      { label: "Try an example" },
+    ],
+  ],
+  [/^\/approvals$/, () => [REVIEW, { label: "Approvals" }]],
+  [/^\/approvals\/[^/]+$/, () => [REVIEW, APPROVALS, { label: "Review" }]],
+  [/^\/setup\/programs$/, () => [SETUP, { label: "Programs" }]],
+  [/^\/setup\/programs\/([^/]+)$/, () => [SETUP, PROGRAMS, { label: "Program" }]],
+  [
+    /^\/setup\/programs\/([^/]+)\/fields$/,
+    (m) => [SETUP, PROGRAMS, program(m), { label: "Customer fields" }],
+  ],
+  [
+    /^\/setup\/programs\/([^/]+)\/calculated$/,
+    (m) => [SETUP, PROGRAMS, program(m), { label: "Calculated fields" }],
+  ],
+  [
+    /^\/setup\/programs\/([^/]+)\/history$/,
+    (m) => [SETUP, PROGRAMS, program(m), { label: "History" }],
+  ],
   [/^\/$/, () => [{ label: "Home" }]],
   [/^\/me$/, () => [{ label: "My access" }]],
   [/^\/cases$/, () => [OPS, { label: "Callback cases" }]],

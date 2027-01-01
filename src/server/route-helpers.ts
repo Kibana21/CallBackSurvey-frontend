@@ -1,5 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
+import { RateLimitedError } from "./backend";
 import { verifyMutation } from "./csrf";
 import { getSession, type ActiveSession } from "./session";
 
@@ -21,7 +22,16 @@ export async function guardedMutation(
   const session = await getSession();
   if (!session) return problemJson(401, "AUTH_REQUIRED");
   if (!verifyMutation(request, session)) return problemJson(403, "CSRF_REJECTED");
-  return handler(session);
+  try {
+    return await handler(session);
+  } catch (error) {
+    if (!(error instanceof RateLimitedError)) throw error;
+    // The person is told how long to wait. The request is not repeated for them: a command
+    // that changes something is only ever sent when they choose to send it.
+    const response = problemJson(429, "RATE_LIMITED");
+    response.headers.set("retry-after", String(error.retryAfterSeconds));
+    return response;
+  }
 }
 
 export function relay(status: number, body: unknown): NextResponse {

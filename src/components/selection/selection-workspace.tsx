@@ -1,0 +1,858 @@
+"use client";
+
+import { CircleAlert, CircleCheck, Info, Play, Plus, Save, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { bffPost, useCsrf } from "@/components/csrf";
+import { CustomerForm } from "@/components/customer-form";
+import { VersionActions } from "@/components/program/version-actions";
+import { PublishVersion } from "@/components/review-actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, SectionLabel } from "@/components/ui/card";
+import { ChoiceGroup } from "@/components/ui/choice-group";
+import { ConditionBuilder } from "@/components/ui/condition-builder";
+import { Dialog } from "@/components/ui/dialog";
+import { DisclosureGroup } from "@/components/ui/disclosure-group";
+import { Callout, EmptyState } from "@/components/ui/feedback";
+import { MoveButtons } from "@/components/ui/move-buttons";
+import { PageHeader } from "@/components/ui/page";
+import { StatusPill, Tag } from "@/components/ui/status";
+import { Table, TableCard, Td, Th, Tr } from "@/components/ui/table";
+import { ValidationSummary } from "@/components/ui/validation-summary";
+import { RetireVersion } from "@/components/version-governance";
+import { ReadOnlyBanner, TestOnlyTag, VersionStatusPill } from "@/components/version-status";
+import { defaultRow, fromGroup, sentence, suggestedField, type FieldInfo } from "@/lib/conditions";
+import type { Doc } from "@/lib/customer";
+import type { Finding, Names } from "@/lib/findings";
+import { isReplaced } from "@/lib/labels";
+import { problemMessage } from "@/lib/problems";
+import {
+  expectedWords,
+  selectionMessage,
+  slug,
+  surveyName,
+  toStored,
+  type Expected,
+  type Rule,
+  type RuleDocument,
+  type Scenario,
+  type ScenarioResult,
+  type SurveyChoice,
+} from "@/lib/selection";
+import { useCompactScreen, useUnsavedGuard } from "@/lib/unsaved";
+
+export type SelectionProps = {
+  programId: string;
+  programTitle: string;
+  programVersionId: string;
+  version: {
+    version_id: string;
+    version_no: number;
+    state: string;
+    row_version: number;
+    bundled: boolean;
+  };
+  hasDraft: boolean;
+  document: RuleDocument;
+  scenarios: Scenario[];
+  results: ScenarioResult[];
+  findings: Finding[];
+  fields: FieldInfo[];
+  sample: Doc;
+  surveys: SurveyChoice[];
+  access: { canEdit: boolean; canPublish: boolean; canSimulate: boolean };
+};
+
+/** The result of "Show which survey" as what a test example should give from now on. */
+export function expectedFrom(result: Record<string, unknown>): Expected {
+  const outcome = (result.outcome ?? {}) as Record<string, unknown>;
+  const rules = (Array.isArray(result.rules) ? result.rules : []) as Record<string, unknown>[];
+  const winner = rules.find((r) => r.winner === true && r.result === "MATCHED");
+  const kind = String(outcome.kind) as Expected["outcome"];
+  return {
+    outcome: kind,
+    survey_code: kind === "ASSIGNED" ? String(outcome.survey_code) : null,
+    pending_reason: typeof outcome.pending_reason === "string" ? outcome.pending_reason : null,
+    rule_id: winner ? String(winner.rule_id) : null,
+  };
+}
+
+/**
+ * Survey selection for one program: the rules that decide which survey a new case receives.
+ * Rules are numbered sentences checked from the top; the first that applies wins. Authors never
+ * see the stored document, priorities or identifiers.
+ */
+export function SelectionWorkspace(p: SelectionProps) {
+  const csrf = useCsrf();
+  const router = useRouter();
+  const compact = useCompactScreen();
+  const [doc, setDoc] = useState<RuleDocument>(p.document);
+  const [scenarios, setScenarios] = useState<Scenario[]>(p.scenarios);
+  const [rowVersion, setRowVersion] = useState(p.version.row_version);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [showChecks, setShowChecks] = useState(false);
+  useUnsavedGuard(dirty);
+  const draft = p.version.state === "DRAFT";
+  const editable = draft && p.access.canEdit && !compact;
+  const base = `/bff/rule-set-versions/${p.version.version_id}`;
+  const home = `/selection/${p.programId}`;
+  const live = p.surveys.filter((s) => s.live);
+  const names: Names = { message: (f) => selectionMessage(f, doc, p.fields, p.surveys) };
+  const errors = p.findings.filter((f) => f.severity === "E");
+  const warnings = p.findings.filter((f) => f.severity === "W");
+  // Overlaps are information, not work: they are summed up in one line instead of one box each.
+  const listed = p.findings.filter((f) => f.code !== "ASN-007");
+  const number = (id: unknown) => doc.rules.findIndex((r) => r.rule_id === id) + 1;
+  const overlaps = p.findings
+    .filter((f) => f.code === "ASN-007")
+    .map((f) => `${number(f.params.first)} and ${number(f.params.second)}`);
+
+  function change(next: RuleDocument) {
+    setDoc(next);
+    setDirty(true);
+    setNotice(null);
+  }
+  const setRule = (i: number, patch: Partial<Rule>) =>
+    change({ ...doc, rules: doc.rules.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
+
+  async function save(nextScenarios: Scenario[] = scenarios): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    const { status, data } = await bffPost(base, csrf, {
+      expected_row_version: rowVersion,
+      rule_document: toStored(doc),
+      test_scenarios: nextScenarios,
+    });
+    setBusy(false);
+    if (status === 200) {
+      setRowVersion(Number(data.row_version));
+      setDirty(false);
+      setNotice("Draft saved.");
+      router.refresh();
+      return true;
+    }
+    setError(
+      data.code === "VERSION_CONFLICT"
+        ? "Someone else saved this draft while you were editing. Reload the page to see their version; your unsaved changes will be lost."
+        : problemMessage(typeof data.code === "string" ? data.code : undefined),
+    );
+    return false;
+  }
+
+  function addRule() {
+    const first = suggestedField(p.fields);
+    const taken = new Set(doc.rules.map((r) => r.rule_id));
+    const rule: Rule = {
+      rule_id: slug(`rule-${doc.rules.length + 1}`, taken, "rule"),
+      name: "",
+      priority: (doc.rules.length + 1) * 10,
+      enabled: true,
+      when: first
+        ? fromGroup({ join: "all", rows: [defaultRow(first)], groups: [] })
+        : { always: true },
+      then: {
+        survey_code: doc.allowed_survey_codes[0] ?? live[0]?.code ?? p.surveys[0]?.code ?? "",
+      },
+      on_unknown: "BLOCK",
+    };
+    change({ ...doc, rules: [...doc.rules, rule] });
+    setOpen(rule.rule_id);
+  }
+  function move(i: number, direction: -1 | 1) {
+    const rules = [...doc.rules];
+    const [item] = rules.splice(i, 1);
+    rules.splice(i + direction, 0, item!);
+    change({ ...doc, rules });
+  }
+  const resultOf = (id: string) => p.results.find((r) => r.scenario_id === id);
+
+  return (
+    <div className="flex flex-col gap-4" data-dirty={dirty ? "true" : "false"}>
+      <PageHeader
+        title={`Survey selection · ${p.programTitle}`}
+        meta={
+          <>
+            <VersionStatusPill state={p.version.state} />
+            <Tag>Version {p.version.version_no}</Tag>
+            <TestOnlyTag />
+          </>
+        }
+        description="Decides which survey a new callback case receives. Rules are checked from the top; the first one that applies wins."
+      >
+        {editable && (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-expanded={showChecks}
+            onClick={() => setShowChecks((v) => !v)}
+          >
+            {errors.length > 0 ? (
+              <CircleAlert aria-hidden="true" className="text-danger" />
+            ) : (
+              <CircleCheck aria-hidden="true" className="text-success" />
+            )}
+            {dirty
+              ? "Save to re-check"
+              : errors.length > 0
+                ? `${errors.length} ${errors.length === 1 ? "thing" : "things"} to fix`
+                : warnings.length > 0
+                  ? `${warnings.length} to review`
+                  : "All checks passed"}
+          </Button>
+        )}
+        {p.access.canSimulate && (
+          <Link
+            className={buttonVariants({ variant: "secondary" })}
+            href={`${home}/simulator?version=${p.version.version_id}`}
+          >
+            <Play aria-hidden="true" />
+            Try an example
+          </Link>
+        )}
+        {editable && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void save()}
+            disabled={busy || !dirty}
+          >
+            <Save aria-hidden="true" />
+            {busy ? "Saving…" : "Save draft"}
+          </Button>
+        )}
+        {!p.version.bundled && (
+          <VersionActions
+            programId={p.programId}
+            versionId={p.version.version_id}
+            versionNo={p.version.version_no}
+            state={p.version.state}
+            rowVersion={rowVersion}
+            canEdit={p.access.canEdit}
+            hasDraft={p.hasDraft}
+            names={names}
+            saveFirst={() => save()}
+            target={{
+              base,
+              draftPath: `/bff/program-versions/${p.programVersionId}/rule-sets`,
+              draftBody: { based_on_version_id: p.version.version_id },
+              draftHref: home,
+              home,
+              noun: "survey selection",
+            }}
+          />
+        )}
+        {p.version.state === "APPROVED" && p.access.canPublish && !p.version.bundled && (
+          <PublishVersion versionId={p.version.version_id} rowVersion={rowVersion} base={base} />
+        )}
+        {isReplaced(p.version.state) && p.access.canPublish && !compact && (
+          <RetireVersion base={base} rowVersion={rowVersion} noun="survey selection" />
+        )}
+      </PageHeader>
+      {compact && draft && p.access.canEdit && (
+        <Callout kind="info" role="note">
+          Survey selection is shown read-only on a small screen. Use a wider screen to edit it.
+        </Callout>
+      )}
+      {error && <Callout kind="error">{error}</Callout>}
+      {notice && !dirty && <Callout kind="success">{notice}</Callout>}
+      {!draft && <ReadOnlyBanner state={p.version.state} versionNo={p.version.version_no} />}
+      {p.version.bundled && (
+        <Callout kind="info" role="note">
+          This program has never been live, so its survey selection is submitted and approved
+          together with the program in{" "}
+          <Link className="underline" href={`/setup/programs/${p.programId}`}>
+            Program setup
+          </Link>
+          .
+        </Callout>
+      )}
+      {showChecks && (
+        <ValidationSummary
+          findings={listed}
+          names={names}
+          title="Checks on this draft"
+          note="Items marked “Needs your acceptance” do not block you: you confirm them when you choose Submit for approval."
+        />
+      )}
+      {showChecks && listed.length === 0 && (
+        <Callout kind="success">All checks passed. Nothing needs your attention.</Callout>
+      )}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {doc.rules.length === 0 && (
+            <EmptyState title="No rules yet.">
+              Every new case receives what “Otherwise” says below. Add a rule to give some customers
+              a different survey.
+            </EmptyState>
+          )}
+          <ol
+            className="m-0 flex list-none flex-col gap-4 p-0"
+            aria-label="Rules, in the order they are checked"
+          >
+            {doc.rules.map((rule, i) => (
+              <li key={rule.rule_id}>
+                <Card className="flex flex-col gap-3 p-5" aria-label={`Rule ${i + 1}`}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Tag>{i + 1}</Tag>
+                    {editable ? (
+                      <input
+                        aria-label={`Name of rule ${i + 1}`}
+                        className="control min-w-0 flex-1 font-semibold"
+                        maxLength={120}
+                        placeholder="Name this rule"
+                        value={rule.name}
+                        onChange={(e) => setRule(i, { name: e.target.value })}
+                      />
+                    ) : (
+                      <strong className="min-w-0 flex-1 font-semibold">{rule.name}</strong>
+                    )}
+                    <label className="flex items-center gap-2 text-body-sm">
+                      <input
+                        type="checkbox"
+                        className="check"
+                        checked={rule.enabled}
+                        disabled={!editable}
+                        onChange={(e) => setRule(i, { enabled: e.target.checked })}
+                      />
+                      {rule.enabled ? "On" : "Off"}
+                    </label>
+                  </div>
+                  <p className="m-0 text-body-sm">
+                    If {sentence(rule.when, p.fields)} <span aria-hidden="true">→</span> select{" "}
+                    <strong className="font-semibold">
+                      {surveyName(rule.then.survey_code, p.surveys)}
+                    </strong>
+                    .
+                  </p>
+                  {editable && (
+                    <div className="flex flex-wrap items-end gap-3">
+                      <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2">
+                        Survey to select
+                        <select
+                          className="control"
+                          value={rule.then.survey_code}
+                          onChange={(e) => setRule(i, { then: { survey_code: e.target.value } })}
+                        >
+                          {!p.surveys.some((s) => s.code === rule.then.survey_code) && (
+                            <option value={rule.then.survey_code}>
+                              {rule.then.survey_code || "Choose a survey"}
+                            </option>
+                          )}
+                          <SurveyOptions surveys={p.surveys} permitted={doc.allowed_survey_codes} />
+                        </select>
+                      </label>
+                      <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2">
+                        If information is missing
+                        <select
+                          className="control"
+                          value={rule.on_unknown}
+                          onChange={(e) =>
+                            setRule(i, { on_unknown: e.target.value as Rule["on_unknown"] })
+                          }
+                        >
+                          <option value="BLOCK">Wait for review</option>
+                          <option value="SKIP">Skip this rule</option>
+                        </select>
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-expanded={open === rule.rule_id}
+                        onClick={() => setOpen(open === rule.rule_id ? null : rule.rule_id)}
+                      >
+                        {open === rule.rule_id ? "Done" : "Edit conditions"}
+                      </Button>
+                    </div>
+                  )}
+                  {editable && open === rule.rule_id && (
+                    <>
+                      <ConditionBuilder
+                        condition={rule.when}
+                        fields={p.fields}
+                        lead="This rule applies when"
+                        onChange={(next) => setRule(i, { when: next ?? { always: true } })}
+                      />
+                      <MoveButtons
+                        noun={`Rule ${i + 1}`}
+                        index={i}
+                        count={doc.rules.length}
+                        onMove={(d) => move(i, d)}
+                        onRemove={() =>
+                          change({ ...doc, rules: doc.rules.filter((_, n) => n !== i) })
+                        }
+                      />
+                    </>
+                  )}
+                  {!editable && rule.on_unknown === "SKIP" && (
+                    <p className="m-0 text-small text-ink-secondary">
+                      Skipped when information it needs is missing.
+                    </p>
+                  )}
+                </Card>
+              </li>
+            ))}
+          </ol>
+          {editable && (
+            <div>
+              <Button type="button" variant="secondary" onClick={addRule}>
+                <Plus aria-hidden="true" />
+                Add rule
+              </Button>
+            </div>
+          )}
+          <Card className="flex flex-col gap-3 border-dashed p-5" aria-labelledby="sel-otherwise">
+            <SectionLabel id="sel-otherwise">Otherwise</SectionLabel>
+            {editable ? (
+              <>
+                <ChoiceGroup
+                  legend="When no rule applies"
+                  name="otherwise"
+                  value={doc.default.action}
+                  onChange={(action) =>
+                    change({
+                      ...doc,
+                      default:
+                        action === "ASSIGN"
+                          ? {
+                              action: "ASSIGN",
+                              survey_code: doc.allowed_survey_codes[0] ?? live[0]?.code ?? "",
+                            }
+                          : { action: "PENDING" },
+                    })
+                  }
+                  options={[
+                    { value: "ASSIGN", label: "Select a default survey" },
+                    { value: "PENDING", label: "Leave the case waiting for review" },
+                  ]}
+                />
+                {doc.default.action === "ASSIGN" && (
+                  <select
+                    aria-label="Default survey"
+                    className="control sm:max-w-md"
+                    value={doc.default.survey_code}
+                    onChange={(e) =>
+                      change({ ...doc, default: { action: "ASSIGN", survey_code: e.target.value } })
+                    }
+                  >
+                    <SurveyOptions surveys={p.surveys} permitted={doc.allowed_survey_codes} />
+                  </select>
+                )}
+              </>
+            ) : (
+              <p className="m-0 text-body-sm">
+                {doc.default.action === "ASSIGN" ? (
+                  <>
+                    Select{" "}
+                    <strong className="font-semibold">
+                      {surveyName(doc.default.survey_code, p.surveys)}
+                    </strong>
+                    .
+                  </>
+                ) : (
+                  "The case is left waiting for a supervisor to assign a survey."
+                )}
+              </p>
+            )}
+          </Card>
+          <TableCard
+            label="Test examples"
+            footer={
+              <>
+                <span>
+                  Needed before you can submit: one example per rule, one for “Otherwise”, one with
+                  missing information where a rule uses optional information, and one for each pair
+                  of rules that can both apply.
+                </span>
+                {editable && (
+                  <AddExample
+                    fields={p.fields}
+                    sample={p.sample}
+                    taken={scenarios.map((s) => s.scenario_id)}
+                    words={(e) => expectedWords(e, doc, p.surveys)}
+                    simulate={async (variables) => {
+                      if (dirty && !(await save())) return null;
+                      const { status, data } = await bffPost("/bff/assignment-simulations", csrf, {
+                        program_version_id: p.programVersionId,
+                        rule_set_version_id: p.version.version_id,
+                        variables,
+                      });
+                      return status === 200 ? data : { problem: status };
+                    }}
+                    onAdd={async (scenario) => {
+                      const next = [...scenarios, scenario];
+                      setScenarios(next);
+                      await save(next);
+                    }}
+                  />
+                )}
+              </>
+            }
+          >
+            <Table className="min-w-[640px]">
+              <caption className="sr-only">Test examples and their results</caption>
+              <thead>
+                <tr>
+                  <Th>Test example</Th>
+                  <Th>Should give</Th>
+                  <Th>Result</Th>
+                  {editable && <Th>Actions</Th>}
+                </tr>
+              </thead>
+              <tbody>
+                {scenarios.length === 0 && (
+                  <Tr>
+                    <Td colSpan={editable ? 4 : 3} className="text-ink-secondary">
+                      No test examples yet. An example is a synthetic customer together with the
+                      survey that customer should receive.
+                    </Td>
+                  </Tr>
+                )}
+                {scenarios.map((s) => {
+                  const result = resultOf(s.scenario_id);
+                  return (
+                    <Tr key={s.scenario_id}>
+                      <Td>{s.name}</Td>
+                      <Td>{expectedWords(s.expected, doc, p.surveys)}</Td>
+                      <Td>
+                        {dirty || !result ? (
+                          <span className="text-ink-muted">Save to check</span>
+                        ) : result.passed ? (
+                          <StatusPill tone="success">Passes</StatusPill>
+                        ) : (
+                          <span className="flex flex-col items-start gap-1">
+                            <StatusPill tone="danger">Fails</StatusPill>
+                            <span className="text-small text-ink-secondary">
+                              Gives: {expectedWords(result.actual, doc, p.surveys)}
+                            </span>
+                          </span>
+                        )}
+                      </Td>
+                      {editable && (
+                        <Td>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Remove the test example “${s.name}”`}
+                            onClick={() => {
+                              setScenarios(
+                                scenarios.filter((x) => x.scenario_id !== s.scenario_id),
+                              );
+                              setDirty(true);
+                            }}
+                          >
+                            <Trash2 aria-hidden="true" />
+                            Remove
+                          </Button>
+                        </Td>
+                      )}
+                    </Tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </TableCard>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card className="flex flex-col gap-3 p-5" aria-labelledby="sel-checks">
+            <SectionLabel id="sel-checks">Checks</SectionLabel>
+            {dirty ? (
+              <p className="m-0 text-body-sm text-ink-secondary">
+                Save the draft to check your latest changes.
+              </p>
+            ) : !draft && errors.length === 0 ? (
+              <p className="m-0 flex items-start gap-2 text-body-sm">
+                <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                This version passed its checks when it was submitted, and every test example still
+                passes.
+              </p>
+            ) : listed.length === 0 && overlaps.length === 0 ? (
+              <p className="m-0 flex items-start gap-2 text-body-sm">
+                <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                Every rule can be reached, every selected survey is live and fits this program, and
+                every test example passes.
+              </p>
+            ) : (
+              <>
+                <ValidationSummary
+                  findings={draft ? listed : errors}
+                  names={names}
+                  reader={!editable}
+                />
+                {draft && overlaps.length > 0 && (
+                  <p className="m-0 flex items-start gap-2 text-body-sm text-ink-secondary">
+                    <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                      Some rules can apply to the same customer ({overlaps.join("; ")}). The one
+                      higher in the list wins.
+                    </span>
+                  </p>
+                )}
+              </>
+            )}
+          </Card>
+          <Card className="flex flex-col gap-3 p-5" aria-labelledby="sel-surveys">
+            <SectionLabel id="sel-surveys">Surveys that can be selected</SectionLabel>
+            <p className="m-0 flex flex-wrap gap-1.5">
+              {toStored(doc).allowed_survey_codes.length === 0 && (
+                <span className="text-body-sm text-ink-secondary">None yet.</span>
+              )}
+              {toStored(doc).allowed_survey_codes.map((code) => (
+                <Tag key={code}>{surveyName(code, p.surveys)}</Tag>
+              ))}
+            </p>
+            <DisclosureGroup title="More options" summary="Rarely needed">
+              <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+                <legend className="p-0 pb-1 text-small font-medium text-ink-2">
+                  Also allow a supervisor to choose
+                </legend>
+                {p.surveys.map((s) => {
+                  const used =
+                    doc.rules.some((r) => r.then.survey_code === s.code) ||
+                    (doc.default.action === "ASSIGN" && doc.default.survey_code === s.code);
+                  return (
+                    <label key={s.code} className="flex items-center gap-2 text-body-sm">
+                      <input
+                        type="checkbox"
+                        className="check"
+                        disabled={!editable || used}
+                        checked={used || doc.allowed_survey_codes.includes(s.code)}
+                        onChange={(e) =>
+                          change({
+                            ...doc,
+                            allowed_survey_codes: e.target.checked
+                              ? [...doc.allowed_survey_codes, s.code]
+                              : doc.allowed_survey_codes.filter((c) => c !== s.code),
+                          })
+                        }
+                      />
+                      {s.title}
+                      {used ? " (used by a rule)" : ""}
+                    </label>
+                  );
+                })}
+              </fieldset>
+              <label className="flex items-start gap-2 text-body-sm">
+                <input
+                  type="checkbox"
+                  className="check mt-0.5"
+                  disabled={!editable}
+                  checked={doc.explicit_request === "ALLOW_LISTED"}
+                  onChange={(e) =>
+                    change({
+                      ...doc,
+                      explicit_request: e.target.checked ? "ALLOW_LISTED" : "DISABLED",
+                    })
+                  }
+                />
+                <span>
+                  <strong className="font-semibold">
+                    Allow external systems to choose a survey
+                  </strong>
+                  <br />
+                  Off is recommended. When on, a sending system may name one of the surveys above,
+                  and the approver is asked to accept it.
+                </span>
+              </label>
+            </DisclosureGroup>
+          </Card>
+          <CalculatedUsed doc={doc} fields={p.fields} programId={p.programId} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Surveys to choose from: those this program already uses first, then the others. */
+function SurveyOptions({ surveys, permitted }: { surveys: SurveyChoice[]; permitted: string[] }) {
+  const option = (s: SurveyChoice) => (
+    <option key={s.code} value={s.code}>
+      {s.title}
+      {s.live ? "" : " (not live yet)"}
+    </option>
+  );
+  const mine = surveys.filter((s) => permitted.includes(s.code));
+  const others = surveys.filter((s) => !permitted.includes(s.code));
+  if (mine.length === 0) return <>{others.map(option)}</>;
+  return (
+    <>
+      <optgroup label="Already used by this program">{mine.map(option)}</optgroup>
+      {others.length > 0 && (
+        <optgroup label="Other surveys (must fit this program’s customer fields)">
+          {others.map(option)}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
+function CalculatedUsed({
+  doc,
+  fields,
+  programId,
+}: {
+  doc: RuleDocument;
+  fields: FieldInfo[];
+  programId: string;
+}) {
+  const used = fields.filter(
+    (f) => f.fact.startsWith("derived:") && JSON.stringify(doc.rules).includes(`"${f.fact}"`),
+  );
+  const all = fields.filter((f) => f.fact.startsWith("derived:"));
+  if (all.length === 0) return null;
+  return (
+    <Card className="flex flex-col gap-2 p-5" aria-labelledby="sel-calc">
+      <SectionLabel id="sel-calc">
+        Calculated fields {used.length > 0 ? "used" : "available"}
+      </SectionLabel>
+      {(used.length > 0 ? used : all).map((f) => (
+        <p key={f.fact} className="m-0 text-body-sm">
+          <strong className="font-semibold">{f.label}</strong> ·{" "}
+          {f.options.map((o) => o.label).join(", ")}
+        </p>
+      ))}
+      <p className="m-0 text-small text-ink-secondary">
+        Worked out from the customer fields when a case arrives. Defined in{" "}
+        <Link className="underline" href={`/setup/programs/${programId}/calculated`}>
+          Program setup
+        </Link>
+        .
+      </p>
+    </Card>
+  );
+}
+
+/**
+ * Add a test example: name it, enter a synthetic customer, and see which survey the saved
+ * rules give. What they give becomes what the example should keep giving, so a later change to
+ * the rules that alters the result is caught.
+ */
+function AddExample({
+  fields,
+  sample,
+  taken,
+  words,
+  simulate,
+  onAdd,
+}: {
+  fields: FieldInfo[];
+  sample: Doc;
+  taken: string[];
+  words: (e: Expected) => string;
+  simulate: (variables: Doc) => Promise<Record<string, unknown> | null>;
+  onAdd: (scenario: Scenario) => Promise<void>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState("");
+  const [customer, setCustomer] = useState<Doc>(sample);
+  const [expected, setExpected] = useState<Expected | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function show() {
+    setBusy(true);
+    setError(null);
+    const result = await simulate(customer);
+    setBusy(false);
+    if (!result) return setError("The draft could not be saved, so the example was not tried.");
+    if ("problem" in result)
+      return setError(
+        result.problem === 422
+          ? "This customer does not fit the program’s customer fields, or the rules are not complete yet. Check the values and the rules."
+          : problemMessage(result.problem === 429 ? "RATE_LIMITED" : undefined),
+      );
+    setExpected(expectedFrom(result));
+  }
+  async function onSubmit(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    if (!name.trim()) return setError("Give the example a name.");
+    if (!expected) return setError("Choose “Show which survey” first.");
+    setBusy(true);
+    await onAdd({
+      scenario_id: slug(name, new Set(taken), "example"),
+      name: name.trim(),
+      variables: customer,
+      requested_survey_code: null,
+      expected,
+    });
+    setBusy(false);
+    dialog.current?.close();
+  }
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          setName("");
+          setCustomer(sample);
+          setExpected(null);
+          setError(null);
+          dialog.current?.showModal();
+        }}
+      >
+        <Plus aria-hidden="true" />
+        Add example
+      </Button>
+      <Dialog
+        dialogRef={dialog}
+        titleId="example-title"
+        title="Add a test example"
+        description="A synthetic customer and the survey that customer should receive. Synthetic data only: do not enter real customer details."
+        error={error}
+        onSubmit={onSubmit}
+        size="lg"
+        actions={
+          <>
+            <Button type="button" variant="secondary" onClick={() => dialog.current?.close()}>
+              Cancel
+            </Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => void show()}>
+              <Play aria-hidden="true" />
+              Show which survey
+            </Button>
+            <Button type="submit" disabled={busy || !expected}>
+              Add example
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="ex-name" className="text-small font-medium text-ink-2">
+            Name of the example
+          </label>
+          <input
+            id="ex-name"
+            className="control"
+            maxLength={120}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <CustomerForm
+          fields={fields}
+          value={customer}
+          onChange={(next) => {
+            setCustomer(next);
+            setExpected(null);
+          }}
+          idPrefix="ex"
+          wide
+        />
+        {expected && (
+          <Callout kind="success">
+            <strong className="font-semibold">With the rules as saved, this customer gives:</strong>{" "}
+            {words(expected)}. Add the example if that is what should happen; otherwise cancel and
+            change the rules.
+          </Callout>
+        )}
+      </Dialog>
+    </>
+  );
+}

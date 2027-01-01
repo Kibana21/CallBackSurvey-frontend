@@ -132,3 +132,58 @@ describe("VAC-04 styled controls only", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// CP-03 extensions (design-system.md §4.1, G-5): new needs are shared components, not page styling.
+describe("CP-03 shared components (G-5)", () => {
+  const all = files(SRC).map((p) => ({
+    rel: path.relative(SRC, p),
+    text: readFileSync(p, "utf8"),
+  }));
+
+  it("the Milestone 1 extensions live in components/ui", () => {
+    const ui = all.map(({ rel }) => rel).filter((rel) => rel.startsWith(`components${path.sep}ui`));
+    for (const name of [
+      "dialog",
+      "disclosure-group",
+      "validation-summary",
+      "diff-view",
+      "list-row",
+    ])
+      expect(ui).toContain(path.join("components", "ui", `${name}.tsx`));
+  });
+
+  it("the Milestone 2 extensions live in components/ui", () => {
+    const ui = all.map(({ rel }) => rel).filter((rel) => rel.startsWith(`components${path.sep}ui`));
+    for (const name of [
+      "tab-list",
+      "choice-group",
+      "condition-builder",
+      "wording-input",
+      "move-buttons",
+      // Milestone 3: the explanation of a survey selection decision, and the wait screen.
+      "rule-trace",
+      "retry-later",
+    ])
+      expect(ui).toContain(path.join("components", "ui", `${name}.tsx`));
+  });
+
+  it("every dialog is the shared ui/dialog (no page-specific <dialog>)", () => {
+    const bad = all
+      .filter(({ rel }) => rel !== path.join("components", "ui", "dialog.tsx"))
+      .filter(({ text }) => tags(text, "dialog").length > 0)
+      .map(({ rel }) => rel);
+    expect(bad).toEqual([]);
+  });
+
+  it("version states are rendered only through the status vocabulary", () => {
+    const CODES = /["'`>](PENDING_APPROVAL|SUPERSEDED|STAGING|WITHDRAWN)["'`<]/;
+    const allowed = new Set([path.join("components", "program", "version-actions.tsx")]);
+    const bad = all
+      .filter(({ rel }) => rel.startsWith("app") || rel.startsWith("components"))
+      .filter(({ rel }) => !allowed.has(rel))
+      .filter(({ text }) => />\s*\{[^}]*\.state\s*\}\s*</.test(text) || CODES.test(text))
+      .filter(({ rel }) => !rel.endsWith("review-actions.tsx"))
+      .map(({ rel }) => rel);
+    expect(bad).toEqual([]);
+  });
+});

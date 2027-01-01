@@ -1,6 +1,8 @@
 "use client";
 
 import { buttonVariants } from "@/components/ui/button";
+import { RetryLater } from "@/components/ui/retry-later";
+import { rateLimitWait } from "@/lib/rate-limit";
 import "./globals.css";
 
 // Root-level fallback (replaces the root layout when it fails, e.g. the protected layout cannot
@@ -8,7 +10,21 @@ import "./globals.css";
 // shell, so the strict CSP stays intact. It shows no error details. The plain link below works
 // even if no script runs; "Try again" needs JavaScript. See design-system.md §2 (CSP) for the
 // separate built-in 500 document limitation.
-export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
+export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
+  const wait = rateLimitWait(error);
+  if (wait !== null)
+    return (
+      <html lang="en">
+        <body>
+          <title>Please wait a moment · CallBackSurvey</title>
+          <main id="main" className="flex min-h-screen items-center justify-center bg-canvas p-6">
+            <div className="flex w-full max-w-md flex-col items-start gap-4 rounded-panel border border-line bg-surface p-8">
+              <RetryLater seconds={wait} retry={retry} />
+            </div>
+          </main>
+        </body>
+      </html>
+    );
   return (
     <html lang="en">
       <body>

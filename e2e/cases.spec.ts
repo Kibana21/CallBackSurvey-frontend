@@ -70,7 +70,7 @@ test.describe.serial("CP-02 callback cases", () => {
     await page.waitForURL(/\/cases\/[0-9a-f-]{36}$/);
     insuranceCase = page.url().split("/").pop()!;
     await expect(page.getByRole("heading", { name: `Case E2E-INS-${RUN}` })).toBeVisible();
-    await expect(page.getByText("READY", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ready for callback", { exact: true })).toBeVisible();
     // masked: no protected value is visible to an operations officer
     await expect(page.getByText("Synthetic E2E Customer")).toHaveCount(0);
     await expect(page.getByText("800.10")).toHaveCount(0);
@@ -93,7 +93,9 @@ test.describe.serial("CP-02 callback cases", () => {
     await page.getByRole("button", { name: /Submit synthetic/ }).click();
     await page.waitForURL(/\/cases\/[0-9a-f-]{36}$/);
     followUpCase = page.url().split("/").pop()!;
-    await expect(page.getByText("Assignment unresolved — this case cannot start.")).toBeVisible();
+    await expect(
+      page.getByText("Waiting for survey assignment — this case cannot start."),
+    ).toBeVisible();
     await expect(page.getByText("SYN_E2E")).toBeVisible(); // the only INTERNAL field, in clear
 
     await page.goto("/cases");
@@ -140,7 +142,7 @@ test.describe.serial("CP-02 callback cases", () => {
     await expect(page.getByRole("button", { name: "Cancel case" })).toHaveCount(0);
     await page.goto(`/cases/${insuranceCase}?tab=timeline`);
     await expect(page.getByRole("list", { name: "Case timeline" })).toContainText(
-      "READY → CANCELLED",
+      "Ready for callback → Cancelled",
     );
     await signOut(page);
   });

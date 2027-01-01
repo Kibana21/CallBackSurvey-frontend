@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { problemMessage } from "@/lib/problems";
 import { bffPost, useCsrf } from "./csrf";
 import { Button } from "./ui/button";
+import { Dialog } from "./ui/dialog";
 import { Callout } from "./ui/feedback";
 
 // Structured reason codes only (contract CancelReasonCode; no free text in CP-02).
@@ -63,57 +64,46 @@ export function CancelDialog({ caseId, rowVersion }: { caseId: string; rowVersio
         <Ban aria-hidden="true" />
         Cancel case
       </Button>
-      <dialog
-        ref={dialog}
-        aria-labelledby="cancel-title"
-        className="m-auto w-[min(92vw,460px)] rounded-panel border border-line bg-surface p-0 text-ink shadow-overlay"
-      >
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 p-6">
-          <h2 id="cancel-title" className="m-0 text-heading font-semibold">
-            Cancel this case?
-          </h2>
-          <p className="m-0 text-body-sm text-ink-secondary">
-            Cancellation is recorded with its reason and audited. It cannot be undone.
-          </p>
-          {error && (
-            <p
-              role="alert"
-              className="m-0 rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body-sm font-medium text-danger-deep"
-            >
-              {error}
-            </p>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="cancel-reason" className="text-small font-medium text-ink-2">
-              Reason
-            </label>
-            <select
-              id="cancel-reason"
-              name="reason_code"
-              defaultValue=""
-              required
-              className="control"
-            >
-              <option value="" disabled>
-                Choose a reason
-              </option>
-              {CANCEL_REASONS.map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex justify-end gap-2">
+      <Dialog
+        dialogRef={dialog}
+        titleId="cancel-title"
+        title="Cancel this case?"
+        description="Cancellation is recorded with its reason and audited. It cannot be undone."
+        error={error}
+        onSubmit={onSubmit}
+        actions={
+          <>
             <Button type="button" variant="secondary" onClick={() => dialog.current?.close()}>
               Keep case
             </Button>
             <Button type="submit" variant="danger-solid" disabled={busy}>
               {busy ? "Cancelling…" : "Confirm cancellation"}
             </Button>
-          </div>
-        </form>
-      </dialog>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="cancel-reason" className="text-small font-medium text-ink-2">
+            Reason
+          </label>
+          <select
+            id="cancel-reason"
+            name="reason_code"
+            defaultValue=""
+            required
+            className="control"
+          >
+            <option value="" disabled>
+              Choose a reason
+            </option>
+            {CANCEL_REASONS.map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </Dialog>
     </>
   );
 }

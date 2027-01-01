@@ -2,14 +2,19 @@
 
 import {
   BadgeCheck,
+  CircleCheck,
   FileText,
   Inbox,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
   Server,
+  Settings2,
   ShieldCheck,
   Users,
+  LayoutGrid,
+  ListChecks,
+  Route,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +29,11 @@ import { activeHref, type NavGroup, type NavIcon } from "./nav-config";
 const ICONS: Record<NavIcon, LucideIcon> = {
   cases: Inbox,
   intake: PlusCircle,
+  approvals: CircleCheck,
+  programs: Settings2,
+  studio: ListChecks,
+  library: LayoutGrid,
+  selection: Route,
   sources: Server,
   roles: ShieldCheck,
   assignments: Users,

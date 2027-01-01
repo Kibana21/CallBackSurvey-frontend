@@ -10,7 +10,7 @@ export function LinkTabs({
   items: { href: string; label: string; active: boolean }[];
 }) {
   return (
-    <nav aria-label={label} className="tabs flex gap-1 border-b border-line">
+    <nav aria-label={label} className="tabs flex flex-wrap gap-1 border-b border-line">
       {items.map((i) => (
         <Link
           key={i.href}

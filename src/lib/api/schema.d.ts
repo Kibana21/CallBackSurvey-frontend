@@ -482,6 +482,1817 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List programs in the caller's scope
+         * @description Order is code asc, market asc; the cursor is bound to the filters.
+         */
+        get: operations["listPrograms"];
+        put?: never;
+        /**
+         * Create a program (with its first draft, version 1)
+         * @description Creates the item and its first draft in one step (owner decision, Milestone 2 closure), so an author never meets an item with nothing to edit. A survey draft starts with the market's conversation style when exactly one is live, and with that style's verification section when it requires one; with several live styles none is chosen and the author must pick one (a survey draft without a style cannot be submitted: validated server-side). 409 `CONFLICT` when the code already exists for the market. Audited. Always `test_only` in CP-03 (02-architecture/configuration-authoring.md §7.5); the flag is read-only and no request can change it. Codes are generated from the name by the interface (§11.1); the API still takes the code.
+         */
+        post: operations["createProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/programs/{program_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        /** Get a program */
+        get: operations["getProgram"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/programs/{program_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        /** List versions of a program (version_no desc) */
+        get: operations["listProgramVersions"];
+        put?: never;
+        /**
+         * Create a draft version of a program (L1)
+         * @description Creates the single DRAFT of the artefact (L1), empty or copied from a version (`based_on_version_id`): any version of this artefact, or of another artefact of the same type in the caller's scope ("start from an existing survey"); the copy gets new authorship. 409 `DRAFT_EXISTS` when a draft already exists. The version number is allocated now. Audited (`config.version.created`). With `carry_forward_rules`, the ACTIVE rule document of the source program version is copied into a draft rule set for the new program version (release bundle, §2.4).
+         */
+        post: operations["createProgramVersionDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** Get a program version */
+        get: operations["getProgramVersion"];
+        /**
+         * Save a program draft (L2)
+         * @description Replaces the draft content (L2). Only a DRAFT can be saved (409 `INVALID_STATE_TRANSITION` otherwise); `expected_row_version` must match (409 `VERSION_CONFLICT`). The caller is added to the authors of the version. A draft may be saved while incomplete: the save checks only the request envelope and size (413 above 512 KiB). Content findings are reported by the validate operation, not by 422. Audited (`config.version.saved`).
+         */
+        put: operations["updateProgramVersionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a program version and return the report (no state change)
+         * @description Runs the rules of 02-architecture/configuration-authoring.md §8 against the stored content of any version. For a draft the result is cached against `row_version`. Not audited. The same pipeline runs authoritatively inside Submit.
+         */
+        post: operations["validateProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a program version (L3+L4)
+         * @description **Submit for approval**: DRAFT → PENDING_APPROVAL in **one database transaction** (§2.2 L3+L4): authoritative validation, dependency resolution and pinning, graph compilation (surveys), content hash, release evidence (§2.5), review record, lifecycle events and audit. If any step fails nothing is committed and the draft is unchanged, so a version with errors (including an invalid routing graph) can never be frozen or submitted. 409 `VALIDATION_BLOCKED` (the problem body carries `validation_report`) when any error remains; 409 `WARNINGS_NOT_ACKNOWLEDGED` when a warning is not in `acknowledged_warnings`; 409 `CANDIDATE_EXISTS` when another version is submitted or approved; 409 `EVIDENCE_MISSING`. There is no separate freeze operation in CP-03. Audited (`config.version.submitted`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["submitProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/cancel-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel submission of a program version (L7)
+         * @description PENDING_APPROVAL (or STAGING) → ARCHIVED. Comment required. Rework is a new draft copied from this version. Audited (`config.version.submission_cancelled`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["cancelProgramSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a program version (L9)
+         * @description DRAFT → ARCHIVED. Versions are never deleted. Audited (`config.version.discarded`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["discardProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a program version (L5)
+         * @description PENDING_APPROVAL → APPROVED. 409 `SOD_CONFLICT` when the caller is an author of the version or of any bundled version (no author can approve; SOD-001 at decision time); 409 `CONTENT_HASH_MISMATCH` when `expected_content_hash` differs from the stored hash (approval is bound to the reviewed content). Audited (`config.version.approved`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["approveProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a program version (L6)
+         * @description PENDING_APPROVAL → REJECTED (immutable). Comment required. Corrections are a new draft copied from this version. Audited (`config.version.rejected`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["rejectProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a program version (L8)
+         * @description APPROVED → ACTIVE; the prior ACTIVE version becomes SUPERSEDED in the same transaction. Publish checks (§2.4) run now, including input-contract compatibility of a survey with every ACTIVE rule set that can select it: 409 `PUBLISH_BLOCKED` with the blocking items in `detail` as codes. Existing cases are never changed or reassigned (ADR-006). Audited (`config.version.published`, `config.version.superseded`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["publishProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a program version (L10)
+         * @description APPROVED, ACTIVE or SUPERSEDED → ARCHIVED with a reason code. 409 `IN_USE` when an ACTIVE version is still depended on (§2.4). Audited (`config.version.retired`). Acts **atomically on the release bundle**: the program version and its initial rule set change state in the same transaction or not at all (§2.4). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["retireProgramVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/lifecycle-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the lifecycle history of a program version (oldest first) */
+        get: operations["listProgramVersionLifecycleEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Structural diff of a program version against another version of the same artefact
+         * @description Computed by the server over the canonical content documents. 422 when `against` belongs to a different artefact.
+         */
+        get: operations["getProgramVersionDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List question modules in the caller's scope
+         * @description Order is code asc, market asc; the cursor is bound to the filters.
+         */
+        get: operations["listModules"];
+        put?: never;
+        /**
+         * Create a question module (with its first draft, version 1)
+         * @description Creates the item and its first draft in one step (owner decision, Milestone 2 closure), so an author never meets an item with nothing to edit. A survey draft starts with the market's conversation style when exactly one is live, and with that style's verification section when it requires one; with several live styles none is chosen and the author must pick one (a survey draft without a style cannot be submitted: validated server-side). 409 `CONFLICT` when the code already exists for the market. Audited. Always `test_only` in CP-03 (02-architecture/configuration-authoring.md §7.5); the flag is read-only and no request can change it. Codes are generated from the name by the interface (§11.1); the API still takes the code.
+         */
+        post: operations["createModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-modules/{module_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module_id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        /** Get a question module */
+        get: operations["getModule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-modules/{module_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module_id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        /** List versions of a question module (version_no desc) */
+        get: operations["listModuleVersions"];
+        put?: never;
+        /**
+         * Create a draft version of a question module (L1)
+         * @description Creates the single DRAFT of the artefact (L1), empty or copied from a version (`based_on_version_id`): any version of this artefact, or of another artefact of the same type in the caller's scope ("start from an existing survey"); the copy gets new authorship. 409 `DRAFT_EXISTS` when a draft already exists. The version number is allocated now. Audited (`config.version.created`).
+         */
+        post: operations["createModuleVersionDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** Get a question module version */
+        get: operations["getModuleVersion"];
+        /**
+         * Save a question module draft (L2)
+         * @description Replaces the draft content (L2). Only a DRAFT can be saved (409 `INVALID_STATE_TRANSITION` otherwise); `expected_row_version` must match (409 `VERSION_CONFLICT`). The caller is added to the authors of the version. A draft may be saved while incomplete: the save checks only the request envelope and size (413 above 512 KiB). Content findings are reported by the validate operation, not by 422. Audited (`config.version.saved`).
+         */
+        put: operations["updateModuleVersionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a question module version and return the report (no state change)
+         * @description Runs the rules of 02-architecture/configuration-authoring.md §8 against the stored content of any version. For a draft the result is cached against `row_version`. Not audited. The same pipeline runs authoritatively inside Submit.
+         */
+        post: operations["validateModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the survey versions that pin this module version (where used) */
+        get: operations["listModuleUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a question module version (L3+L4)
+         * @description **Submit for approval**: DRAFT → PENDING_APPROVAL in **one database transaction** (§2.2 L3+L4): authoritative validation, dependency resolution and pinning, graph compilation (surveys), content hash, release evidence (§2.5), review record, lifecycle events and audit. If any step fails nothing is committed and the draft is unchanged, so a version with errors (including an invalid routing graph) can never be frozen or submitted. 409 `VALIDATION_BLOCKED` (the problem body carries `validation_report`) when any error remains; 409 `WARNINGS_NOT_ACKNOWLEDGED` when a warning is not in `acknowledged_warnings`; 409 `CANDIDATE_EXISTS` when another version is submitted or approved; 409 `EVIDENCE_MISSING`. There is no separate freeze operation in CP-03. Audited (`config.version.submitted`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["submitModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/cancel-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel submission of a question module version (L7)
+         * @description PENDING_APPROVAL (or STAGING) → ARCHIVED. Comment required. Rework is a new draft copied from this version. Audited (`config.version.submission_cancelled`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["cancelModuleSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a question module version (L9)
+         * @description DRAFT → ARCHIVED. Versions are never deleted. Audited (`config.version.discarded`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["discardModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a question module version (L5)
+         * @description PENDING_APPROVAL → APPROVED. 409 `SOD_CONFLICT` when the caller is an author of the version or of any bundled version (no author can approve; SOD-001 at decision time); 409 `CONTENT_HASH_MISMATCH` when `expected_content_hash` differs from the stored hash (approval is bound to the reviewed content). Audited (`config.version.approved`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["approveModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a question module version (L6)
+         * @description PENDING_APPROVAL → REJECTED (immutable). Comment required. Corrections are a new draft copied from this version. Audited (`config.version.rejected`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["rejectModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a question module version (L8)
+         * @description APPROVED → ACTIVE; the prior ACTIVE version becomes SUPERSEDED in the same transaction. Publish checks (§2.4) run now, including input-contract compatibility of a survey with every ACTIVE rule set that can select it: 409 `PUBLISH_BLOCKED` with the blocking items in `detail` as codes. Existing cases are never changed or reassigned (ADR-006). Audited (`config.version.published`, `config.version.superseded`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["publishModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a question module version (L10)
+         * @description APPROVED, ACTIVE or SUPERSEDED → ARCHIVED with a reason code. 409 `IN_USE` when an ACTIVE version is still depended on (§2.4). Audited (`config.version.retired`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["retireModuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/lifecycle-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the lifecycle history of a question module version (oldest first) */
+        get: operations["listModuleVersionLifecycleEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/question-module-versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Structural diff of a question module version against another version of the same artefact
+         * @description Computed by the server over the canonical content documents. 422 when `against` belongs to a different artefact.
+         */
+        get: operations["getModuleVersionDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List conversation profiles in the caller's scope
+         * @description Order is code asc, market asc; the cursor is bound to the filters.
+         */
+        get: operations["listConversationProfiles"];
+        put?: never;
+        /**
+         * Create a conversation profile (with its first draft, version 1)
+         * @description Creates the item and its first draft in one step (owner decision, Milestone 2 closure), so an author never meets an item with nothing to edit. A survey draft starts with the market's conversation style when exactly one is live, and with that style's verification section when it requires one; with several live styles none is chosen and the author must pick one (a survey draft without a style cannot be submitted: validated server-side). 409 `CONFLICT` when the code already exists for the market. Audited. Always `test_only` in CP-03 (02-architecture/configuration-authoring.md §7.5); the flag is read-only and no request can change it. Codes are generated from the name by the interface (§11.1); the API still takes the code.
+         */
+        post: operations["createConversationProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        /** Get a conversation profile */
+        get: operations["getConversationProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profiles/{profile_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        /** List versions of a conversation profile (version_no desc) */
+        get: operations["listConversationProfileVersions"];
+        put?: never;
+        /**
+         * Create a draft version of a conversation profile (L1)
+         * @description Creates the single DRAFT of the artefact (L1), empty or copied from a version (`based_on_version_id`): any version of this artefact, or of another artefact of the same type in the caller's scope ("start from an existing survey"); the copy gets new authorship. 409 `DRAFT_EXISTS` when a draft already exists. The version number is allocated now. Audited (`config.version.created`).
+         */
+        post: operations["createConversationProfileVersionDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** Get a conversation profile version */
+        get: operations["getConversationProfileVersion"];
+        /**
+         * Save a conversation profile draft (L2)
+         * @description Replaces the draft content (L2). Only a DRAFT can be saved (409 `INVALID_STATE_TRANSITION` otherwise); `expected_row_version` must match (409 `VERSION_CONFLICT`). The caller is added to the authors of the version. A draft may be saved while incomplete: the save checks only the request envelope and size (413 above 512 KiB). Content findings are reported by the validate operation, not by 422. Audited (`config.version.saved`).
+         */
+        put: operations["updateConversationProfileVersionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a conversation profile version and return the report (no state change)
+         * @description Runs the rules of 02-architecture/configuration-authoring.md §8 against the stored content of any version. For a draft the result is cached against `row_version`. Not audited. The same pipeline runs authoritatively inside Submit.
+         */
+        post: operations["validateConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the survey versions that pin this profile version (where used) */
+        get: operations["listConversationProfileUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a conversation profile version (L3+L4)
+         * @description **Submit for approval**: DRAFT → PENDING_APPROVAL in **one database transaction** (§2.2 L3+L4): authoritative validation, dependency resolution and pinning, graph compilation (surveys), content hash, release evidence (§2.5), review record, lifecycle events and audit. If any step fails nothing is committed and the draft is unchanged, so a version with errors (including an invalid routing graph) can never be frozen or submitted. 409 `VALIDATION_BLOCKED` (the problem body carries `validation_report`) when any error remains; 409 `WARNINGS_NOT_ACKNOWLEDGED` when a warning is not in `acknowledged_warnings`; 409 `CANDIDATE_EXISTS` when another version is submitted or approved; 409 `EVIDENCE_MISSING`. There is no separate freeze operation in CP-03. Audited (`config.version.submitted`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["submitConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/cancel-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel submission of a conversation profile version (L7)
+         * @description PENDING_APPROVAL (or STAGING) → ARCHIVED. Comment required. Rework is a new draft copied from this version. Audited (`config.version.submission_cancelled`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["cancelConversationProfileSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a conversation profile version (L9)
+         * @description DRAFT → ARCHIVED. Versions are never deleted. Audited (`config.version.discarded`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["discardConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a conversation profile version (L5)
+         * @description PENDING_APPROVAL → APPROVED. 409 `SOD_CONFLICT` when the caller is an author of the version or of any bundled version (no author can approve; SOD-001 at decision time); 409 `CONTENT_HASH_MISMATCH` when `expected_content_hash` differs from the stored hash (approval is bound to the reviewed content). Audited (`config.version.approved`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["approveConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a conversation profile version (L6)
+         * @description PENDING_APPROVAL → REJECTED (immutable). Comment required. Corrections are a new draft copied from this version. Audited (`config.version.rejected`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["rejectConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a conversation profile version (L8)
+         * @description APPROVED → ACTIVE; the prior ACTIVE version becomes SUPERSEDED in the same transaction. Publish checks (§2.4) run now, including input-contract compatibility of a survey with every ACTIVE rule set that can select it: 409 `PUBLISH_BLOCKED` with the blocking items in `detail` as codes. Existing cases are never changed or reassigned (ADR-006). Audited (`config.version.published`, `config.version.superseded`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["publishConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a conversation profile version (L10)
+         * @description APPROVED, ACTIVE or SUPERSEDED → ARCHIVED with a reason code. 409 `IN_USE` when an ACTIVE version is still depended on (§2.4). Audited (`config.version.retired`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["retireConversationProfileVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/lifecycle-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the lifecycle history of a conversation profile version (oldest first) */
+        get: operations["listConversationProfileVersionLifecycleEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-profile-versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Structural diff of a conversation profile version against another version of the same artefact
+         * @description Computed by the server over the canonical content documents. 422 when `against` belongs to a different artefact.
+         */
+        get: operations["getConversationProfileVersionDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List surveys in the caller's scope
+         * @description Order is code asc, market asc; the cursor is bound to the filters.
+         */
+        get: operations["listSurveys"];
+        put?: never;
+        /**
+         * Create a survey (with its first draft, version 1)
+         * @description Creates the item and its first draft in one step (owner decision, Milestone 2 closure), so an author never meets an item with nothing to edit. A survey draft starts with the market's conversation style when exactly one is live, and with that style's verification section when it requires one; with several live styles none is chosen and the author must pick one (a survey draft without a style cannot be submitted: validated server-side). 409 `CONFLICT` when the code already exists for the market. Audited. Always `test_only` in CP-03 (02-architecture/configuration-authoring.md §7.5); the flag is read-only and no request can change it. Codes are generated from the name by the interface (§11.1); the API still takes the code.
+         */
+        post: operations["createSurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys/{survey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: components["parameters"]["SurveyId"];
+            };
+            cookie?: never;
+        };
+        /** Get a survey */
+        get: operations["getSurvey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveys/{survey_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                survey_id: components["parameters"]["SurveyId"];
+            };
+            cookie?: never;
+        };
+        /** List versions of a survey (version_no desc) */
+        get: operations["listSurveyVersions"];
+        put?: never;
+        /**
+         * Create a draft version of a survey (L1)
+         * @description Creates the single DRAFT of the artefact (L1), empty or copied from a version (`based_on_version_id`): any version of this artefact, or of another artefact of the same type in the caller's scope ("start from an existing survey"); the copy gets new authorship. 409 `DRAFT_EXISTS` when a draft already exists. The version number is allocated now. Audited (`config.version.created`).
+         */
+        post: operations["createSurveyVersionDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a survey version
+         * @description A DRAFT returns the authoring document (module and profile references as pins, `document_form: AUTHORING`). A frozen version returns the self-contained resolved document with the compiled graph (`document_form: RESOLVED`, §3.3). `availability` and `hold` report §12 status.
+         */
+        get: operations["getSurveyVersion"];
+        /**
+         * Save a survey draft (L2)
+         * @description Replaces the draft content (L2). Only a DRAFT can be saved (409 `INVALID_STATE_TRANSITION` otherwise); `expected_row_version` must match (409 `VERSION_CONFLICT`). The caller is added to the authors of the version. A draft may be saved while incomplete: the save checks only the request envelope and size (413 above 512 KiB). Content findings are reported by the validate operation, not by 422. Audited (`config.version.saved`).
+         */
+        put: operations["updateSurveyVersionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a survey version and return the report (no state change)
+         * @description Runs the rules of 02-architecture/configuration-authoring.md §8 against the stored content of any version. For a draft the result is cached against `row_version`. Not audited. The same pipeline runs authoritatively inside Submit.
+         */
+        post: operations["validateSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the compiled graph of a survey version
+         * @description For a frozen version this is the stored graph. For a draft it is compiled on demand; 409 `VALIDATION_BLOCKED` when the draft has errors that prevent compilation (§5.5).
+         */
+        get: operations["getSurveyGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the path a synthetic sample profile and sample answers produce (not persisted)
+         * @description Static walk of the graph (§5.6): no model call, nothing stored, the request body is never logged and the operation is not audited. Synthetic data only. `BACKEND_ONLY` values are never rendered. 422 when `sample_variables` do not validate against the program version's input schema; 409 `VALIDATION_BLOCKED` when a draft cannot be compiled.
+         */
+        post: operations["previewSurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a survey version (L3+L4)
+         * @description **Submit for approval**: DRAFT → PENDING_APPROVAL in **one database transaction** (§2.2 L3+L4): authoritative validation, dependency resolution and pinning, graph compilation (surveys), content hash, release evidence (§2.5), review record, lifecycle events and audit. If any step fails nothing is committed and the draft is unchanged, so a version with errors (including an invalid routing graph) can never be frozen or submitted. 409 `VALIDATION_BLOCKED` (the problem body carries `validation_report`) when any error remains; 409 `WARNINGS_NOT_ACKNOWLEDGED` when a warning is not in `acknowledged_warnings`; 409 `CANDIDATE_EXISTS` when another version is submitted or approved; 409 `EVIDENCE_MISSING`. There is no separate freeze operation in CP-03. Audited (`config.version.submitted`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["submitSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/cancel-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel submission of a survey version (L7)
+         * @description PENDING_APPROVAL (or STAGING) → ARCHIVED. Comment required. Rework is a new draft copied from this version. Audited (`config.version.submission_cancelled`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["cancelSurveySubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a survey version (L9)
+         * @description DRAFT → ARCHIVED. Versions are never deleted. Audited (`config.version.discarded`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["discardSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a survey version (L5)
+         * @description PENDING_APPROVAL → APPROVED. 409 `SOD_CONFLICT` when the caller is an author of the version or of any bundled version (no author can approve; SOD-001 at decision time); 409 `CONTENT_HASH_MISMATCH` when `expected_content_hash` differs from the stored hash (approval is bound to the reviewed content). Audited (`config.version.approved`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["approveSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a survey version (L6)
+         * @description PENDING_APPROVAL → REJECTED (immutable). Comment required. Corrections are a new draft copied from this version. Audited (`config.version.rejected`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["rejectSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a survey version (L8)
+         * @description APPROVED → ACTIVE; the prior ACTIVE version becomes SUPERSEDED in the same transaction. Publish checks (§2.4) run now, including input-contract compatibility of a survey with every ACTIVE rule set that can select it: 409 `PUBLISH_BLOCKED` with the blocking items in `detail` as codes. Existing cases are never changed or reassigned (ADR-006). Audited (`config.version.published`, `config.version.superseded`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["publishSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a survey version (L10)
+         * @description APPROVED, ACTIVE or SUPERSEDED → ARCHIVED with a reason code. 409 `IN_USE` when an ACTIVE version is still depended on (§2.4). Audited (`config.version.retired`). Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["retireSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place a hold on a published survey version (content unchanged)
+         * @description 02-architecture/configuration-authoring.md §12. Allowed for an ACTIVE or SUPERSEDED version (else 409 `INVALID_STATE_TRANSITION`); 409 `HOLD_EXISTS` when a hold is already active. State and content are unchanged. From now on assignment never selects the version (`SURVEY_VERSION_ON_HOLD`) and `availability` is ON_HOLD. No case is changed. Writes a lifecycle event and audit (`config.version.hold_placed`).
+         */
+        post: operations["placeSurveyVersionHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/hold/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release the active hold on a survey version
+         * @description 409 `NO_ACTIVE_HOLD` when none is active. Audited (`config.version.hold_released`).
+         */
+        post: operations["releaseSurveyVersionHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an incorrect published survey version (L11)
+         * @description ACTIVE or SUPERSEDED → WITHDRAWN; content unchanged; not reversible; allowed even when rule sets select the survey (the survey then has no live version: new cases get `NO_ACTIVE_SURVEY_VERSION` until a new version is published; the previous version is not revived). Any active hold is closed by the withdrawal. No case is changed or reassigned. Audited (`config.version.withdrawn`).
+         */
+        post: operations["withdrawSurveyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/affected-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List non-terminal cases whose current assignment pins this survey version
+         * @description §12 rule 2. Only cases inside the caller's `case.read` scope are returned; ids and controlled codes only. Created-at desc.
+         */
+        get: operations["listSurveyVersionAffectedCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/lifecycle-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the lifecycle history of a survey version (oldest first) */
+        get: operations["listSurveyVersionLifecycleEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Structural diff of a survey version against another version of the same artefact
+         * @description Computed by the server over the canonical content documents. 422 when `against` belongs to a different artefact.
+         */
+        get: operations["getSurveyVersionDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/program-versions/{version_id}/rule-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List assignment rule-set versions of a program version (version_no desc) */
+        get: operations["listRuleSetVersions"];
+        put?: never;
+        /**
+         * Create a draft rule set for a program version (L1)
+         * @description Creates the single DRAFT of the artefact (L1), empty or copied from a version (`based_on_version_id`): any version of this artefact, or of another artefact of the same type in the caller's scope ("start from an existing survey"); the copy gets new authorship. 409 `DRAFT_EXISTS` when a draft already exists. The version number is allocated now. Audited (`config.version.created`).
+         */
+        post: operations["createRuleSetVersionDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** Get a assignment rule set version */
+        get: operations["getRuleSetVersion"];
+        /**
+         * Save a assignment rule set draft (L2)
+         * @description Replaces the draft content (L2). Only a DRAFT can be saved (409 `INVALID_STATE_TRANSITION` otherwise); `expected_row_version` must match (409 `VERSION_CONFLICT`). The caller is added to the authors of the version. A draft may be saved while incomplete: the save checks only the request envelope and size (413 above 512 KiB). Content findings are reported by the validate operation, not by 422. Audited (`config.version.saved`).
+         */
+        put: operations["updateRuleSetVersionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a assignment rule set version and return the report (no state change)
+         * @description Runs the rules of 02-architecture/configuration-authoring.md §8 against the stored content of any version. For a draft the result is cached against `row_version`. Not audited. The same pipeline runs authoritatively inside Submit.
+         */
+        post: operations["validateRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a assignment rule set version (L3+L4)
+         * @description **Submit for approval**: DRAFT → PENDING_APPROVAL in **one database transaction** (§2.2 L3+L4): authoritative validation, dependency resolution and pinning, graph compilation (surveys), content hash, release evidence (§2.5), review record, lifecycle events and audit. If any step fails nothing is committed and the draft is unchanged, so a version with errors (including an invalid routing graph) can never be frozen or submitted. 409 `VALIDATION_BLOCKED` (the problem body carries `validation_report`) when any error remains; 409 `WARNINGS_NOT_ACKNOWLEDGED` when a warning is not in `acknowledged_warnings`; 409 `CANDIDATE_EXISTS` when another version is submitted or approved; 409 `EVIDENCE_MISSING`. There is no separate freeze operation in CP-03. Audited (`config.version.submitted`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["submitRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/cancel-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel submission of a assignment rule set version (L7)
+         * @description PENDING_APPROVAL (or STAGING) → ARCHIVED. Comment required. Rework is a new draft copied from this version. Audited (`config.version.submission_cancelled`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["cancelRuleSetSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a assignment rule set version (L9)
+         * @description DRAFT → ARCHIVED. Versions are never deleted. Audited (`config.version.discarded`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["discardRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a assignment rule set version (L5)
+         * @description PENDING_APPROVAL → APPROVED. 409 `SOD_CONFLICT` when the caller is an author of the version or of any bundled version (no author can approve; SOD-001 at decision time); 409 `CONTENT_HASH_MISMATCH` when `expected_content_hash` differs from the stored hash (approval is bound to the reviewed content). Audited (`config.version.approved`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["approveRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a assignment rule set version (L6)
+         * @description PENDING_APPROVAL → REJECTED (immutable). Comment required. Corrections are a new draft copied from this version. Audited (`config.version.rejected`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["rejectRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a assignment rule set version (L8)
+         * @description APPROVED → ACTIVE; the prior ACTIVE version becomes SUPERSEDED in the same transaction. Publish checks (§2.4) run now, including input-contract compatibility of a survey with every ACTIVE rule set that can select it: 409 `PUBLISH_BLOCKED` with the blocking items in `detail` as codes. Existing cases are never changed or reassigned (ADR-006). Audited (`config.version.published`, `config.version.superseded`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["publishRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a assignment rule set version (L10)
+         * @description APPROVED, ACTIVE or SUPERSEDED → ARCHIVED with a reason code. 409 `IN_USE` when an ACTIVE version is still depended on (§2.4). Audited (`config.version.retired`). A rule set bundled with a program version that has not been published moves only through the program-version operation; calling this on it returns 409 `INVALID_STATE_TRANSITION`. Any other source state → 409 `INVALID_STATE_TRANSITION`; stale `expected_row_version` → 409 `VERSION_CONFLICT`. Rejected commands write no lifecycle event.
+         */
+        post: operations["retireRuleSetVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/lifecycle-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /** List the lifecycle history of a assignment rule set version (oldest first) */
+        get: operations["listRuleSetVersionLifecycleEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-set-versions/{version_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Structural diff of a assignment rule set version against another version of the same artefact
+         * @description Computed by the server over the canonical content documents. 422 when `against` belongs to a different artefact.
+         */
+        get: operations["getRuleSetVersionDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approvals inbox: list configuration reviews (newest submission first)
+         * @description Reviews of modules, conversation profiles and surveys need `survey.read`. Reviews of programs and assignment rule sets are included only when the caller also holds `program.read` for the resource's scope; otherwise they are filtered out (never 403). `can_decide` tells the UI whether the caller could approve (holds `survey.approve` in scope and is not an author).
+         */
+        get: operations["listConfigurationReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration-reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a configuration review with its release evidence
+         * @description 404 when the review concerns a program or rule set and the caller lacks `program.read` in scope.
+         */
+        get: operations["getConfigurationReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assignment-simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate survey selection for a synthetic profile and explain the result (not persisted)
+         * @description Evaluates the chosen rule set, in **any** state including DRAFT, against synthetic `variables` (§6.6). Every rule is evaluated (no stop after the match); a lower-priority rule that is also true is reported with `also_matches: true`. Each condition carries `actual_value` — the synthetic value the caller typed; this is the only place values appear in a trace. `missing_fields` names the fields without a value that a rule needed, and `would_remain_pending` says whether a real case with this profile would stay PENDING_ASSIGNMENT. A `requested_survey_code` that is not permitted gives outcome `REQUEST_REJECTED` (`survey_not_permitted`) in the 200 result. No case is created, nothing is stored, the request body is never logged and the operation is not audited. 422 with pointers when `variables` do not validate against the program version's input schema; 404 when the program version or rule set is outside the caller's scope; 422 when the rule set does not belong to the program version.
+         */
+        post: operations["simulateAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/callback-cases/{case_id}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign (C3) or reassign (C4) a published survey version to a case, before any call attempt
+         * @description RS-2, RS-3, RS-7 (02-architecture/configuration-authoring.md §6.7). Allowed when the case is PENDING_ASSIGNMENT (C3) or READY with no attempt ever created (C4); otherwise 409 `INVALID_STATE_TRANSITION`. `REEVALUATE` runs the ACTIVE rule set of the case's **pinned program version** against the stored context snapshot (decrypted in the server for evaluation only; no value is returned). A case is never evaluated against a schema other than its pinned one, and a survey whose input contract that program version does not satisfy is not selected (`SURVEY_INCOMPATIBLE_WITH_CASE_PROGRAM`). `SELECT_SURVEY` needs `survey_code`, which must be in that rule set's allow-list, compatible, and have an ACTIVE executable version that is not on hold (422 `survey_not_permitted`). **A re-evaluation that still selects no survey is a successful command: 200**, a new decision row with the pending reason, no assignment row; for a READY case the existing assignment is kept. The previous assignment row is superseded, never altered. Writes the assignment, the decision, a case event (`CASE_ASSIGNED` or `CASE_ASSIGNMENT_REQUIRED`) and audit (`case.assigned` / `case.reassigned` / `case.assignment_reevaluated`) in one transaction. Stale `expected_row_version` → 409 `VERSION_CONFLICT`.
+         */
+        post: operations["assignCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/callback-cases/{case_id}/assignment-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Why this survey: list the stored assignment decision summaries of a case (newest first)
+         * @description Summary part of the stored trace (§6.5): outcome, basis or pending reason, per-rule result and the *names* of fields that had no value. INTERNAL; no input value and no condition-level result. Also returns `pinned_survey_version_status` for the case's current assignment (§12). Staff only.
+         */
+        get: operations["listCaseAssignmentDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/callback-cases/{case_id}/assignment-decisions/{decision_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: components["parameters"]["CaseId"];
+                decision_id: components["parameters"]["DecisionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the protected condition-level detail of one stored assignment decision
+         * @description Detail part of the stored trace (§6.5): per condition its field, operator, configured comparison value and TRUE/FALSE/UNKNOWN, and calculated-field values. It contains **no input value**, but a condition result can imply one, so it needs `case.read_context` and is audited (`case.assignment_detail_viewed`) before the response is sent; audit failure → 503 and no data.
+         */
+        get: operations["getCaseAssignmentDecisionDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/programs/{program_id}/pending-case-reevaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-evaluate PENDING_ASSIGNMENT cases of a program (RS-5)
+         * @description Explicit and synchronous: processes at most `limit` cases in the caller's scope, oldest first, each against the ACTIVE rule set of **its own pinned program version**, each in its own transaction with its own decision, case event and audit row (`case.assigned` or `case.assignment_reevaluated`). `more_remaining` tells the caller to repeat. Never runs automatically on publish. No background worker is involved (ADR-011).
+         */
+        post: operations["reevaluatePendingCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -514,10 +2325,10 @@ export interface components {
         /** @enum {string} */
         ActorType: "STAFF" | "SOURCE" | "SYSTEM";
         /**
-         * @description Controlled code explaining PENDING_ASSIGNMENT.
+         * @description Controlled code explaining PENDING_ASSIGNMENT. The last six values are added by CP-03 (configuration-authoring.md §13).
          * @enum {string}
          */
-        AssignmentReason: "NO_DEFAULT_SURVEY" | "NO_ACTIVE_SURVEY_VERSION";
+        AssignmentReason: "NO_DEFAULT_SURVEY" | "NO_ACTIVE_SURVEY_VERSION" | "NO_RULE_MATCHED" | "RULE_INPUT_UNKNOWN" | "NO_ACTIVE_RULE_SET" | "SURVEY_VERSION_ON_HOLD" | "SURVEY_INCOMPATIBLE_WITH_CASE_PROGRAM" | "EVALUATION_ERROR";
         /**
          * @description Controlled code for PENDING_REVIEW cases (set from CP-05/06; always null in CP-02).
          * @enum {string}
@@ -582,7 +2393,7 @@ export interface components {
             assignment_rule_version_id: components["schemas"]["Uuid"];
             configuration_hash: components["schemas"]["Sha256Hex"];
             /** @enum {string} */
-            basis: "DEFAULT_SURVEY" | "REQUESTED_SURVEY";
+            basis: "DEFAULT_SURVEY" | "REQUESTED_SURVEY" | "RULE_MATCH" | "MANUAL_SELECTION";
             effective_at: components["schemas"]["Timestamp"];
         };
         Cancellation: {
@@ -959,6 +2770,1045 @@ export interface components {
             /** Format: date-time */
             verified_at: string;
         };
+        ModuleCode: string;
+        ProfileCode: string;
+        /** @enum {string} */
+        ArtefactType: "PROGRAM" | "QUESTION_MODULE" | "CONVERSATION_PROFILE" | "SURVEY" | "ASSIGNMENT_RULE_SET";
+        /**
+         * @description Version lifecycle (02-architecture/configuration-authoring.md §2.1). REJECTED and WITHDRAWN are new in CP-03. STAGING is passed through inside Submit and is not a resting state in CP-03. The interface maps these to author-facing statuses (§11.2).
+         * @enum {string}
+         */
+        VersionState: "DRAFT" | "STAGING" | "PENDING_APPROVAL" | "APPROVED" | "ACTIVE" | "SUPERSEDED" | "REJECTED" | "WITHDRAWN" | "ARCHIVED";
+        /** @enum {string} */
+        ModuleKind: "OPENING" | "IDENTITY" | "STANDARD" | "CONCLUSION";
+        /** @description Opaque principal reference; never a name or email. */
+        ActorRef: string;
+        Title: string;
+        /** @description Author-facing free text about configuration. Must not contain customer data. */
+        Comment: string;
+        RowVersion: number;
+        VersionRef: {
+            version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+        };
+        /**
+         * @description E blocks submit; W must be acknowledged at submit; I is information.
+         * @enum {string}
+         */
+        FindingSeverity: "E" | "W" | "I";
+        /** @description Identifies one warning being acknowledged. */
+        FindingRef: {
+            code: string;
+            /** @description JSON Pointer into the content document */
+            pointer: string;
+        };
+        ValidationFinding: {
+            /** @description Catalogue: 02-architecture/configuration-authoring.md §8 */
+            code: string;
+            severity: components["schemas"]["FindingSeverity"];
+            /**
+             * @description Which content document the pointer addresses
+             * @enum {string}
+             */
+            document: "input_schema" | "program_document" | "definition_document" | "rule_document" | "test_scenarios";
+            pointer: string;
+            /** @description Message parameters (codes, keys, counts); never customer data. */
+            params: {
+                [key: string]: string | number | boolean;
+            };
+            /** @description True for a warning acknowledged at submit */
+            acknowledged: boolean;
+        };
+        /** @description SUR-027 path summary (surveys only). */
+        PathSummary: {
+            path_count: number;
+            shortest_path_steps: number;
+            longest_path_steps: number;
+            min_mandatory_questions: number;
+            max_mandatory_questions: number;
+        };
+        /**
+         * @description How the survey was selected (02-architecture/configuration-authoring.md §13). Same values as base `CaseAssignment.basis`.
+         * @enum {string}
+         */
+        AssignmentBasis: "DEFAULT_SURVEY" | "REQUESTED_SURVEY" | "RULE_MATCH" | "MANUAL_SELECTION";
+        /**
+         * @description What caused the evaluation. SIMULATION appears only in simulator responses and is never stored.
+         * @enum {string}
+         */
+        DecisionTrigger: "INTAKE" | "REEVALUATION" | "MANUAL_SELECTION" | "SIMULATION";
+        /** @description Expected result of a test scenario. `survey_code` is set exactly when outcome is ASSIGNED; `pending_reason` exactly when PENDING; REQUEST_REJECTED means 422 `survey_not_permitted`. */
+        ExpectedAssignment: {
+            /** @enum {string} */
+            outcome: "ASSIGNED" | "PENDING" | "REQUEST_REJECTED";
+            survey_code: components["schemas"]["SurveyCode"] | null;
+            pending_reason: components["schemas"]["AssignmentReason"] | null;
+            /** @description The rule expected to decide; null when the default, an explicit request or no rule decides. */
+            rule_id: string | null;
+        };
+        /** @description Saved with the rule-set draft; runs on every validation (§6.6). Required coverage: ASN-014. Synthetic data only. */
+        TestScenario: {
+            scenario_id: string;
+            name: components["schemas"]["Title"];
+            /** @description Synthetic profile; must validate against the program version's input schema. */
+            variables: components["schemas"]["ProgramVariables"];
+            requested_survey_code: components["schemas"]["SurveyCode"] | null;
+            expected: components["schemas"]["ExpectedAssignment"];
+        };
+        ScenarioResult: {
+            scenario_id: string;
+            name: components["schemas"]["Title"];
+            passed: boolean;
+            expected: components["schemas"]["ExpectedAssignment"];
+            actual: components["schemas"]["ExpectedAssignment"];
+            matched_rule_id: string | null;
+        };
+        ValidationReport: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            row_version: components["schemas"]["RowVersion"];
+            linter_version: string;
+            generated_at: components["schemas"]["Timestamp"];
+            error_count: number;
+            warning_count: number;
+            info_count: number;
+            /** @description True when there are no errors (warnings still need acknowledgement at submit). */
+            submittable: boolean;
+            findings: components["schemas"]["ValidationFinding"][];
+            path_summary: components["schemas"]["PathSummary"] | null;
+            /** @description Rule sets only; empty otherwise. */
+            scenario_results: components["schemas"]["ScenarioResult"][];
+        };
+        /** @description Version metadata without content documents. */
+        VersionSummary: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            /** @description Always true in CP-03; no request can change it. */
+            readonly test_only: boolean;
+            row_version: components["schemas"]["RowVersion"];
+            /** @description SHA-256 over the RFC 8785 canonical content. For a DRAFT it is the hash of the last save; fixed at submit. */
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            change_note: components["schemas"]["Comment"] | null;
+            authors: components["schemas"]["ActorRef"][];
+            current_review_id: components["schemas"]["Uuid"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            created_by: components["schemas"]["ActorRef"];
+            updated_at: components["schemas"]["Timestamp"];
+            updated_by: components["schemas"]["ActorRef"];
+            frozen_at: components["schemas"]["Timestamp"] | null;
+            activated_at: components["schemas"]["Timestamp"] | null;
+            superseded_at: components["schemas"]["Timestamp"] | null;
+        };
+        VersionSummaryPage: {
+            items: components["schemas"]["VersionSummary"][];
+            next_cursor: string | null;
+        };
+        /** @description Derived by the server (02-architecture/configuration-authoring.md §4.3). */
+        InputContractEntry: {
+            /** @description `input:` + JSON Pointer, or `derived:` + name */
+            fact: string;
+            /** @enum {string} */
+            type: "string" | "integer" | "decimal" | "boolean" | "date" | "date-time" | "array" | "enum";
+            /** @description Enum values relied on; empty when none */
+            enum: string[];
+            needs_value: boolean;
+        };
+        /** @description A pinned module or conversation-profile version. */
+        DependencyPin: {
+            artefact_type: components["schemas"]["ArtefactType"];
+            code: string;
+            version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            content_hash: components["schemas"]["Sha256Hex"];
+            /** @description Section alias for a module reference */
+            alias: string | null;
+            newer_version_available: boolean;
+        };
+        /** @description Program version with content. `bundled_rule_set` is the rule set that moves with this version until it is published (§2.4). */
+        ProgramVersionDetail: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            /** @description Always true in CP-03; no request can change it. */
+            readonly test_only: boolean;
+            row_version: components["schemas"]["RowVersion"];
+            /** @description SHA-256 over the RFC 8785 canonical content. For a DRAFT it is the hash of the last save; fixed at submit. */
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            change_note: components["schemas"]["Comment"] | null;
+            authors: components["schemas"]["ActorRef"][];
+            current_review_id: components["schemas"]["Uuid"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            created_by: components["schemas"]["ActorRef"];
+            updated_at: components["schemas"]["Timestamp"];
+            updated_by: components["schemas"]["ActorRef"];
+            frozen_at: components["schemas"]["Timestamp"] | null;
+            activated_at: components["schemas"]["Timestamp"] | null;
+            superseded_at: components["schemas"]["Timestamp"] | null;
+            program_id: components["schemas"]["Uuid"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            manual_intake_allowed: boolean;
+            /** @description Program input JSON Schema; must conform to 04-contracts/program-schemas/program-input.meta.schema.json (revision 1.1 adds `x-value-type`). */
+            input_schema: Record<string, never>;
+            input_schema_hash: components["schemas"]["Sha256Hex"] | null;
+            /** @description Derived: JSON Pointer → classification. */
+            classification_map: {
+                [key: string]: components["schemas"]["Classification"];
+            };
+            /** @description Description, owner unit, tags, program context and derived facts. Schema: 04-contracts/program-schemas/program-document.v1.schema.json */
+            program_document: Record<string, never>;
+            bundled_rule_set: components["schemas"]["VersionRef"] | null;
+        };
+        /** @description Question module version with content. */
+        ModuleVersionDetail: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            /** @description Always true in CP-03; no request can change it. */
+            readonly test_only: boolean;
+            row_version: components["schemas"]["RowVersion"];
+            /** @description SHA-256 over the RFC 8785 canonical content. For a DRAFT it is the hash of the last save; fixed at submit. */
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            change_note: components["schemas"]["Comment"] | null;
+            authors: components["schemas"]["ActorRef"][];
+            current_review_id: components["schemas"]["Uuid"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            created_by: components["schemas"]["ActorRef"];
+            updated_at: components["schemas"]["Timestamp"];
+            updated_by: components["schemas"]["ActorRef"];
+            frozen_at: components["schemas"]["Timestamp"] | null;
+            activated_at: components["schemas"]["Timestamp"] | null;
+            superseded_at: components["schemas"]["Timestamp"] | null;
+            module_id: components["schemas"]["Uuid"];
+            module_code: components["schemas"]["ModuleCode"];
+            market_code: components["schemas"]["MarketCode"];
+            kind: components["schemas"]["ModuleKind"];
+            /** @description Schema: 04-contracts/survey-schemas/module-definition.v1.schema.json (conditions: 04-contracts/survey-schemas/condition.v1.schema.json) */
+            definition_document: Record<string, never>;
+            input_contract: components["schemas"]["InputContractEntry"][];
+            /** @description Drafting aid only; not part of the frozen content (§4.3). */
+            reference_program_version_id: components["schemas"]["Uuid"] | null;
+        };
+        /** @description Conversation profile version with content. */
+        ConversationProfileVersionDetail: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            /** @description Always true in CP-03; no request can change it. */
+            readonly test_only: boolean;
+            row_version: components["schemas"]["RowVersion"];
+            /** @description SHA-256 over the RFC 8785 canonical content. For a DRAFT it is the hash of the last save; fixed at submit. */
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            change_note: components["schemas"]["Comment"] | null;
+            authors: components["schemas"]["ActorRef"][];
+            current_review_id: components["schemas"]["Uuid"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            created_by: components["schemas"]["ActorRef"];
+            updated_at: components["schemas"]["Timestamp"];
+            updated_by: components["schemas"]["ActorRef"];
+            frozen_at: components["schemas"]["Timestamp"] | null;
+            activated_at: components["schemas"]["Timestamp"] | null;
+            superseded_at: components["schemas"]["Timestamp"] | null;
+            profile_id: components["schemas"]["Uuid"];
+            profile_code: components["schemas"]["ProfileCode"];
+            market_code: components["schemas"]["MarketCode"];
+            /** @description Schema: 04-contracts/survey-schemas/conversation-profile.v1.schema.json */
+            definition_document: Record<string, never>;
+        };
+        /**
+         * @description Whether a survey version may be assigned and executed (02-architecture/configuration-authoring.md §12).
+         * @enum {string}
+         */
+        SurveyVersionAvailability: "AVAILABLE" | "ON_HOLD" | "WITHDRAWN";
+        /**
+         * @description Hold and withdrawal reason (02-architecture/configuration-authoring.md §13).
+         * @enum {string}
+         */
+        HoldReasonCode: "INCORRECT_CONTENT" | "DEFECT_FOUND" | "COMPLIANCE_WITHDRAWAL" | "SYNTHETIC_TEST";
+        /** @description The active hold (`configuration_version_holds`). */
+        SurveyVersionHold: {
+            hold_id: components["schemas"]["Uuid"];
+            reason_code: components["schemas"]["HoldReasonCode"];
+            comment: components["schemas"]["Comment"];
+            placed_by: components["schemas"]["ActorRef"];
+            placed_at: components["schemas"]["Timestamp"];
+        };
+        /** @description Survey version with content. */
+        SurveyVersionDetail: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            /** @description Always true in CP-03; no request can change it. */
+            readonly test_only: boolean;
+            row_version: components["schemas"]["RowVersion"];
+            /** @description SHA-256 over the RFC 8785 canonical content. For a DRAFT it is the hash of the last save; fixed at submit. */
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            change_note: components["schemas"]["Comment"] | null;
+            authors: components["schemas"]["ActorRef"][];
+            current_review_id: components["schemas"]["Uuid"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            created_by: components["schemas"]["ActorRef"];
+            updated_at: components["schemas"]["Timestamp"];
+            updated_by: components["schemas"]["ActorRef"];
+            frozen_at: components["schemas"]["Timestamp"] | null;
+            activated_at: components["schemas"]["Timestamp"] | null;
+            superseded_at: components["schemas"]["Timestamp"] | null;
+            availability: components["schemas"]["SurveyVersionAvailability"];
+            hold: components["schemas"]["SurveyVersionHold"] | null;
+            survey_id: components["schemas"]["Uuid"];
+            survey_code: components["schemas"]["SurveyCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            /** @enum {string} */
+            document_form: "AUTHORING" | "RESOLVED";
+            /** @description Schema: 04-contracts/survey-schemas/survey-definition.v2.schema.json. AUTHORING in DRAFT; RESOLVED (self-contained, with compiled graph) once submitted. */
+            definition_document: Record<string, never>;
+            definition_hash: components["schemas"]["Sha256Hex"] | null;
+            /** @description True only when ACTIVE with a resolved definition. */
+            executable: boolean;
+            input_contract: components["schemas"]["InputContractEntry"][];
+            dependencies: components["schemas"]["DependencyPin"][];
+            /** @description Drafting aid only (§4.3). */
+            reference_program_version_id: components["schemas"]["Uuid"] | null;
+        };
+        /** @description Assignment rule-set version with content. */
+        RuleSetVersionDetail: {
+            version_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            /** @description Always true in CP-03; no request can change it. */
+            readonly test_only: boolean;
+            row_version: components["schemas"]["RowVersion"];
+            /** @description SHA-256 over the RFC 8785 canonical content. For a DRAFT it is the hash of the last save; fixed at submit. */
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            change_note: components["schemas"]["Comment"] | null;
+            authors: components["schemas"]["ActorRef"][];
+            current_review_id: components["schemas"]["Uuid"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            created_by: components["schemas"]["ActorRef"];
+            updated_at: components["schemas"]["Timestamp"];
+            updated_by: components["schemas"]["ActorRef"];
+            frozen_at: components["schemas"]["Timestamp"] | null;
+            activated_at: components["schemas"]["Timestamp"] | null;
+            superseded_at: components["schemas"]["Timestamp"] | null;
+            program_version_id: components["schemas"]["Uuid"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            /** @enum {integer} */
+            rule_schema_version: 1 | 2;
+            /** @description Schema: 04-contracts/program-schemas/assignment-rule-document.v2.schema.json (version-1 documents remain valid: 04-contracts/program-schemas/assignment-rule-document.v1.schema.json). */
+            rule_document: Record<string, never>;
+            test_scenarios: components["schemas"]["TestScenario"][];
+            bundled_with_program_version: boolean;
+        };
+        /** @description Program identity with its current version pointers. */
+        Program: {
+            program_id: components["schemas"]["Uuid"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            readonly test_only: boolean;
+            active_version: components["schemas"]["VersionRef"] | null;
+            draft_version: components["schemas"]["VersionRef"] | null;
+            /** @description The version in PENDING_APPROVAL or APPROVED (or transiently STAGING), if any. */
+            candidate_version: components["schemas"]["VersionRef"] | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ProgramCreate: {
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+        };
+        ProgramPage: {
+            items: components["schemas"]["Program"][];
+            next_cursor: string | null;
+        };
+        /** @description Question module identity with its current version pointers. */
+        Module: {
+            module_id: components["schemas"]["Uuid"];
+            module_code: components["schemas"]["ModuleCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            kind: components["schemas"]["ModuleKind"];
+            readonly test_only: boolean;
+            active_version: components["schemas"]["VersionRef"] | null;
+            draft_version: components["schemas"]["VersionRef"] | null;
+            /** @description The version in PENDING_APPROVAL or APPROVED (or transiently STAGING), if any. */
+            candidate_version: components["schemas"]["VersionRef"] | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ModuleCreate: {
+            module_code: components["schemas"]["ModuleCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            kind: components["schemas"]["ModuleKind"];
+        };
+        ModulePage: {
+            items: components["schemas"]["Module"][];
+            next_cursor: string | null;
+        };
+        /** @description Conversation profile identity with its current version pointers. */
+        ConversationProfile: {
+            profile_id: components["schemas"]["Uuid"];
+            profile_code: components["schemas"]["ProfileCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            readonly test_only: boolean;
+            active_version: components["schemas"]["VersionRef"] | null;
+            draft_version: components["schemas"]["VersionRef"] | null;
+            /** @description The version in PENDING_APPROVAL or APPROVED (or transiently STAGING), if any. */
+            candidate_version: components["schemas"]["VersionRef"] | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ConversationProfileCreate: {
+            profile_code: components["schemas"]["ProfileCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+        };
+        ConversationProfilePage: {
+            items: components["schemas"]["ConversationProfile"][];
+            next_cursor: string | null;
+        };
+        /** @description Survey identity with its current version pointers. */
+        Survey: {
+            survey_id: components["schemas"]["Uuid"];
+            survey_code: components["schemas"]["SurveyCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            readonly test_only: boolean;
+            active_version: components["schemas"]["VersionRef"] | null;
+            draft_version: components["schemas"]["VersionRef"] | null;
+            /** @description The version in PENDING_APPROVAL or APPROVED (or transiently STAGING), if any. */
+            candidate_version: components["schemas"]["VersionRef"] | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        SurveyCreate: {
+            survey_code: components["schemas"]["SurveyCode"];
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+        };
+        SurveyPage: {
+            items: components["schemas"]["Survey"][];
+            next_cursor: string | null;
+        };
+        /** @description `null` creates an empty draft; otherwise the content of that version (same artefact, or another artefact of the same type in scope) is copied. */
+        VersionDraftCreate: {
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+        };
+        ProgramVersionDraftCreate: {
+            based_on_version_id: components["schemas"]["Uuid"] | null;
+            /** @description Needs `based_on_version_id`. */
+            carry_forward_rules: boolean;
+        };
+        ProgramVersionDraftUpdate: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            /** @description Program input JSON Schema; must conform to 04-contracts/program-schemas/program-input.meta.schema.json (revision 1.1 adds `x-value-type`). */
+            input_schema: Record<string, never>;
+            /** @description Description, owner unit, tags, program context and derived facts. Schema: 04-contracts/program-schemas/program-document.v1.schema.json */
+            program_document: Record<string, never>;
+            manual_intake_allowed: boolean;
+        };
+        ModuleVersionDraftUpdate: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            /** @description Schema: 04-contracts/survey-schemas/module-definition.v1.schema.json (conditions: 04-contracts/survey-schemas/condition.v1.schema.json) */
+            definition_document: Record<string, never>;
+            reference_program_version_id: components["schemas"]["Uuid"] | null;
+        };
+        ConversationProfileVersionDraftUpdate: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            /** @description Schema: 04-contracts/survey-schemas/conversation-profile.v1.schema.json */
+            definition_document: Record<string, never>;
+        };
+        SurveyVersionDraftUpdate: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            title: components["schemas"]["Title"];
+            /** @description Authoring form of 04-contracts/survey-schemas/survey-definition.v2.schema.json */
+            definition_document: Record<string, never>;
+            reference_program_version_id: components["schemas"]["Uuid"] | null;
+        };
+        RuleSetVersionDraftUpdate: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            /** @description Schema: 04-contracts/program-schemas/assignment-rule-document.v2.schema.json (version-1 documents remain valid: 04-contracts/program-schemas/assignment-rule-document.v1.schema.json). */
+            rule_document: Record<string, never>;
+            test_scenarios: components["schemas"]["TestScenario"][];
+        };
+        VersionCommand: {
+            expected_row_version: components["schemas"]["RowVersion"];
+        };
+        /** @description Atomic Submit for approval (L3+L4). */
+        SubmitCommand: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            change_note: components["schemas"]["Comment"];
+            /** @description Every W finding of the current report must be listed. */
+            acknowledged_warnings: components["schemas"]["FindingRef"][];
+        };
+        CommentCommand: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            comment: components["schemas"]["Comment"];
+        };
+        ApproveCommand: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            expected_content_hash: components["schemas"]["Sha256Hex"];
+            comment?: components["schemas"]["Comment"] | null;
+        };
+        /**
+         * @description Retire reason (02-architecture/configuration-authoring.md §13).
+         * @enum {string}
+         */
+        RetireReasonCode: "REPLACED" | "NO_LONGER_USED" | "SYNTHETIC_TEST_CLEANUP";
+        HoldCommand: {
+            reason_code: components["schemas"]["HoldReasonCode"];
+            comment: components["schemas"]["Comment"];
+        };
+        HoldReleaseCommand: {
+            comment: components["schemas"]["Comment"];
+        };
+        WithdrawCommand: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            reason_code: components["schemas"]["HoldReasonCode"];
+            comment: components["schemas"]["Comment"];
+        };
+        /** @description 409 body of Submit when validation blocks it: the `Problem` fields plus the authoritative report. */
+        ValidationBlockedProblem: {
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @enum {string} */
+            code: "VALIDATION_BLOCKED" | "WARNINGS_NOT_ACKNOWLEDGED";
+            correlation_id: string;
+            detail?: string;
+            validation_report: components["schemas"]["ValidationReport"];
+        };
+        RetireCommand: {
+            expected_row_version: components["schemas"]["RowVersion"];
+            reason_code: components["schemas"]["RetireReasonCode"];
+        };
+        /**
+         * @description FREEZE and SUBMIT are both written by the atomic Submit command.
+         * @enum {string}
+         */
+        LifecycleCommandName: "CREATE" | "FREEZE" | "SUBMIT" | "APPROVE" | "REJECT" | "CANCEL_SUBMISSION" | "PUBLISH" | "SUPERSEDE" | "DISCARD" | "RETIRE" | "HOLD_PLACED" | "HOLD_RELEASED" | "WITHDRAW";
+        /** @description One row of `configuration_lifecycle_events` (append-only). Hold events keep from_state = to_state. Draft saves are in the audit log, not here. */
+        LifecycleEvent: {
+            event_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_id: components["schemas"]["Uuid"];
+            command: components["schemas"]["LifecycleCommandName"];
+            from_state: components["schemas"]["VersionState"] | null;
+            to_state: components["schemas"]["VersionState"];
+            version_no: number;
+            actor_ref: components["schemas"]["ActorRef"];
+            occurred_at: components["schemas"]["Timestamp"];
+            comment: components["schemas"]["Comment"] | null;
+            reason_code: components["schemas"]["RetireReasonCode"] | components["schemas"]["HoldReasonCode"] | null;
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            correlation_id: components["schemas"]["CorrelationId"];
+        };
+        LifecycleEventPage: {
+            items: components["schemas"]["LifecycleEvent"][];
+            next_cursor: string | null;
+        };
+        DiffSummary: {
+            added: number;
+            changed: number;
+            removed: number;
+        };
+        DiffEntry: {
+            /**
+             * @description Which content document the pointer addresses
+             * @enum {string}
+             */
+            document: "input_schema" | "program_document" | "definition_document" | "rule_document" | "test_scenarios";
+            pointer: string;
+            /** @enum {string} */
+            change: "ADDED" | "REMOVED" | "CHANGED";
+            /** @description Author-facing label of the changed element (title or key), when one exists */
+            label: string | null;
+            /** @description Value in `against` (absent for ADDED). Configuration content only. */
+            before?: unknown;
+            /** @description Value in this version (absent for REMOVED). */
+            after?: unknown;
+        };
+        /** @description Structural diff over canonical content. Array elements that carry a key (steps, sections, rules, scenarios) are matched by key, not by position; a pure reorder is reported as CHANGED on the parent order. */
+        VersionDiff: {
+            artefact_type: components["schemas"]["ArtefactType"];
+            version_id: components["schemas"]["Uuid"];
+            against_version_id: components["schemas"]["Uuid"] | null;
+            content_hash: components["schemas"]["Sha256Hex"] | null;
+            against_content_hash: components["schemas"]["Sha256Hex"] | null;
+            summary: components["schemas"]["DiffSummary"];
+            entries: components["schemas"]["DiffEntry"][];
+            truncated: boolean;
+        };
+        /**
+         * @description CANCELLED = the maker cancelled the submission (L7).
+         * @enum {string}
+         */
+        ReviewDecision: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+        BundleMember: {
+            artefact_type: components["schemas"]["ArtefactType"];
+            code: string;
+            version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            content_hash: components["schemas"]["Sha256Hex"];
+        };
+        /** @description Immutable record stored at submit (02-architecture/configuration-authoring.md §2.5). Static evidence only in CP-03. */
+        ReleaseEvidence: {
+            content_hash: components["schemas"]["Sha256Hex"];
+            validation_report: components["schemas"]["ValidationReport"];
+            diff_against_version_id: components["schemas"]["Uuid"] | null;
+            diff_hash: components["schemas"]["Sha256Hex"];
+            diff_summary: components["schemas"]["DiffSummary"];
+            /** @description Surveys only; empty otherwise. */
+            dependencies: components["schemas"]["DependencyPin"][];
+            path_summary: components["schemas"]["PathSummary"] | null;
+            /** @description Rule sets only; all must have passed. */
+            scenario_results: components["schemas"]["ScenarioResult"][];
+            authors: components["schemas"]["ActorRef"][];
+            submitted_by: components["schemas"]["ActorRef"];
+            submitted_at: components["schemas"]["Timestamp"];
+            /** @description Always true in CP-03. The reviewed configuration is synthetic and test-only, and the approval is a static approval that is never a production or compliance approval (02-architecture/configuration-authoring.md §7.5; AC-F004-040, AC-F004-070). */
+            readonly test_only: boolean;
+        };
+        ConfigurationReviewSummary: {
+            review_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            code: string;
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            content_hash: components["schemas"]["Sha256Hex"];
+            change_note: components["schemas"]["Comment"];
+            submitted_by: components["schemas"]["ActorRef"];
+            submitted_at: components["schemas"]["Timestamp"];
+            decision: components["schemas"]["ReviewDecision"];
+            decided_by: components["schemas"]["ActorRef"] | null;
+            decided_at: components["schemas"]["Timestamp"] | null;
+            decision_comment: components["schemas"]["Comment"] | null;
+            /** @description Usability hint only: caller holds `survey.approve` in scope and is not an author. The approve operation re-checks. */
+            can_decide: boolean;
+        };
+        ConfigurationReviewPage: {
+            items: components["schemas"]["ConfigurationReviewSummary"][];
+            next_cursor: string | null;
+        };
+        ConfigurationReview: {
+            review_id: components["schemas"]["Uuid"];
+            artefact_type: components["schemas"]["ArtefactType"];
+            code: string;
+            market_code: components["schemas"]["MarketCode"];
+            title: components["schemas"]["Title"];
+            version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            content_hash: components["schemas"]["Sha256Hex"];
+            change_note: components["schemas"]["Comment"];
+            submitted_by: components["schemas"]["ActorRef"];
+            submitted_at: components["schemas"]["Timestamp"];
+            decision: components["schemas"]["ReviewDecision"];
+            decided_by: components["schemas"]["ActorRef"] | null;
+            decided_at: components["schemas"]["Timestamp"] | null;
+            decision_comment: components["schemas"]["Comment"] | null;
+            /** @description Usability hint only: caller holds `survey.approve` in scope and is not an author. The approve operation re-checks. */
+            can_decide: boolean;
+            /** @description Other versions submitted, approved and published atomically with this one (a program version and its initial rule set). Empty otherwise. */
+            bundle: components["schemas"]["BundleMember"][];
+            evidence: components["schemas"]["ReleaseEvidence"];
+            bundle_evidence: components["schemas"]["ReleaseEvidence"][];
+        };
+        /** @description A survey version that pins the module or profile version (`survey_module_refs`). */
+        SurveyUsage: {
+            survey_id: components["schemas"]["Uuid"];
+            survey_code: components["schemas"]["SurveyCode"];
+            market_code: components["schemas"]["MarketCode"];
+            survey_version_id: components["schemas"]["Uuid"];
+            version_no: number;
+            state: components["schemas"]["VersionState"];
+            availability: components["schemas"]["SurveyVersionAvailability"];
+            /** @description Section position; null for a profile */
+            position: number | null;
+            alias: string | null;
+        };
+        SurveyUsagePage: {
+            items: components["schemas"]["SurveyUsage"][];
+            next_cursor: string | null;
+        };
+        GraphNode: {
+            node_id: string;
+            /** @enum {string} */
+            kind: "FRAME" | "GATE" | "STEP" | "HANDLER" | "TERMINAL";
+            label: string;
+            /** @enum {string|null} */
+            frame_stage: "OPENING" | "IDENTITY" | "BODY" | "CONCLUSION" | null;
+            section_alias: string | null;
+            module_code: components["schemas"]["ModuleCode"] | null;
+            module_version_no: number | null;
+            step_key: string | null;
+            /** @enum {string|null} */
+            step_type: "YES_NO" | "SINGLE_CHOICE" | "MULTI_SELECT" | "NUMBER" | "FREE_TEXT" | "STATEMENT" | null;
+            required: boolean | null;
+            /** @enum {string|null} */
+            terminal_outcome: "COMPLETED" | "END_UNVERIFIABLE" | "END_REFUSED" | "HANDOFF" | "WRONG_PERSON" | "CALLBACK_REQUESTED" | "UNSUPPORTED_LANGUAGE" | "UNRESPONSIVE" | "TIMEOUT" | null;
+        };
+        GraphEdge: {
+            edge_id: string;
+            from: string;
+            to: string;
+            /** @enum {string} */
+            kind: "DEFAULT" | "ROUTE" | "APPLICABILITY_SKIP" | "GATE_PASS" | "GATE_FAIL" | "DECLINE" | "CLARIFICATION_LIMIT" | "HANDLER";
+            /** @description Route evaluation order on the source node */
+            order: number | null;
+            condition: Record<string, never> | null;
+            label: string | null;
+        };
+        /** @description Compiled graph (02-architecture/configuration-authoring.md §5.5). Layout is a client concern; the graph is forward-only. */
+        SurveyGraph: {
+            survey_version_id: components["schemas"]["Uuid"];
+            row_version: components["schemas"]["RowVersion"];
+            compiler_version: string;
+            /** @description True when read from a frozen resolved document; false when compiled on demand from a draft. */
+            stored: boolean;
+            start_node_id: string;
+            nodes: components["schemas"]["GraphNode"][];
+            edges: components["schemas"]["GraphEdge"][];
+            path_summary: components["schemas"]["PathSummary"];
+        };
+        SurveyPreviewRequest: {
+            program_version_id: components["schemas"]["Uuid"];
+            language: string;
+            /** @description Synthetic sample profile, valid against the program version's schema. */
+            sample_variables: components["schemas"]["ProgramVariables"];
+            /** @description Qualified question key → sample answer (boolean, option value, list of option values, number as integer or decimal string, text) or one of the status objects `{"status": "DECLINED"}` / `{"status": "UNCLEAR"}`. Questions without an entry stop the walk (`ended_at: AWAITING_ANSWER`). */
+            sample_answers: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description Assumed gate result
+             * @enum {string}
+             */
+            identity_gate?: "PASSED" | "FAILED";
+            /**
+             * @description Something the customer does instead of answering (owner direction, Milestone 2 closure). The standard handler replies and the conversation ends there; nothing further is asked and the survey is not completed. `NOT_AVAILABLE` and `CONSENT_REFUSED` always happen in the opening.
+             * @enum {string}
+             */
+            customer_event?: "NOT_AVAILABLE" | "CONSENT_REFUSED" | "WRONG_NUMBER" | "CALLBACK_REQUEST" | "REFUSAL" | "OPT_OUT" | "HUMAN_HANDOFF";
+            /** @description Qualified question key at which the event happens. Omitted = straight after the opening, before any question. 422 `unknown_question` when it names no question. */
+            customer_event_at?: string;
+        };
+        PreviewTurn: {
+            node_id: string;
+            /** @enum {string} */
+            frame_stage: "OPENING" | "IDENTITY" | "BODY" | "CONCLUSION" | "HANDLER";
+            section_alias: string | null;
+            step_key: string | null;
+            /** @enum {string|null} */
+            step_type: "YES_NO" | "SINGLE_CHOICE" | "MULTI_SELECT" | "NUMBER" | "FREE_TEXT" | "STATEMENT" | null;
+            /** @enum {string|null} */
+            wording_mode: "EXACT" | "PARAPHRASE" | null;
+            /** @description Rendered wording with substitutions applied to the synthetic sample; `BACKEND_ONLY` values are replaced by a marker, never rendered. */
+            text: string;
+            /** @description The sample answer consumed at this step, if any */
+            sample_answer_used?: unknown;
+            /** @description Edge id followed from this node */
+            route_taken: string | null;
+        };
+        PreviewSkip: {
+            section_alias: string | null;
+            /** @description null when the whole section was skipped */
+            step_key: string | null;
+            /** @enum {string} */
+            reason: "MODULE_NOT_APPLICABLE" | "STEP_NOT_APPLICABLE" | "CONDITION_UNKNOWN" | "ROUTED_PAST" | "MISSING_VALUE_NO_FALLBACK" | "AFTER_END";
+        };
+        /** @description Static walk of the graph (02-architecture/configuration-authoring.md §5.6). Not a simulation of model behaviour. */
+        SurveyPreview: {
+            survey_version_id: components["schemas"]["Uuid"];
+            row_version: components["schemas"]["RowVersion"];
+            language: string;
+            turns: components["schemas"]["PreviewTurn"][];
+            skipped: components["schemas"]["PreviewSkip"][];
+            /** @enum {string} */
+            ended_at: "CONCLUSION" | "END_UNVERIFIABLE" | "END_REFUSED" | "HANDOFF" | "AWAITING_ANSWER" | "WRONG_PERSON" | "CALLBACK_REQUESTED" | "OPTED_OUT" | "NOT_AVAILABLE";
+            awaiting_step_key: string | null;
+            /**
+             * @description COMPLETED only when the walk reaches the closing. Every other ending (refusal, failed verification, wrong number, callback request, opt-out, handover, not available) is ENDED_EARLY and is never presented as a completed survey. IN_PROGRESS while an answer is awaited.
+             * @enum {string}
+             */
+            completion: "COMPLETED" | "ENDED_EARLY" | "IN_PROGRESS";
+            /**
+             * @description Conversation disposition of state-machines.md §2 that the ending corresponds to; null while in progress.
+             * @enum {string|null}
+             */
+            conversation_disposition: "COMPLETED" | "WRONG_PERSON" | "REFUSED" | "CALLBACK_REQUESTED" | "IDENTITY_UNVERIFIED" | "INCOMPLETE" | null;
+            /** @description Qualified keys of mandatory questions that were not asked because the conversation ended early. Always empty for a completed walk. */
+            mandatory_not_asked: string[];
+        };
+        /** @enum {string} */
+        TriState: "TRUE" | "FALSE" | "UNKNOWN";
+        /**
+         * @description 02-architecture/configuration-authoring.md §13.
+         * @enum {string}
+         */
+        RuleResult: "MATCHED" | "NOT_MATCHED" | "UNKNOWN_BLOCKED" | "UNKNOWN_SKIPPED" | "DISABLED" | "NOT_EVALUATED";
+        /** @description Stored condition-level result. Contains no input value. */
+        ConditionResult: {
+            /** @description JSON Pointer of the condition inside the rule's `when` */
+            pointer: string;
+            /** @description Field reference (`input:` + JSON Pointer, `derived:` + name, `case:` + name). A name, never a value. */
+            fact: string;
+            op: string;
+            /** @description The configured comparison value (configuration, not customer data); absent for unary operators */
+            value?: unknown;
+            result: components["schemas"]["TriState"];
+        };
+        /** @description Simulator condition result, with the synthetic value. */
+        SimulatedConditionResult: {
+            /** @description JSON Pointer of the condition inside the rule's `when` */
+            pointer: string;
+            /** @description Field reference (`input:` + JSON Pointer, `derived:` + name, `case:` + name). A name, never a value. */
+            fact: string;
+            op: string;
+            /** @description The configured comparison value (configuration, not customer data); absent for unary operators */
+            value?: unknown;
+            result: components["schemas"]["TriState"];
+            /** @description The synthetic value the caller supplied (absent when the field had no value). Simulator only; never stored. */
+            actual_value?: unknown;
+        };
+        /** @description Rule-level result (summary part of a stored trace). */
+        RuleSummary: {
+            rule_id: string;
+            name: components["schemas"]["Title"];
+            priority: number;
+            result: components["schemas"]["RuleResult"];
+            survey_code: components["schemas"]["SurveyCode"];
+            /** @description True for the single rule that decided the outcome */
+            winner: boolean;
+            /** @description Fields that had no value and made the rule UNKNOWN (names only). */
+            missing_fields: string[];
+        };
+        /** @description Rule-level result with condition-level results (protected detail). */
+        RuleDetail: {
+            rule_id: string;
+            name: components["schemas"]["Title"];
+            priority: number;
+            result: components["schemas"]["RuleResult"];
+            survey_code: components["schemas"]["SurveyCode"];
+            /** @description True for the single rule that decided the outcome */
+            winner: boolean;
+            /** @description Fields that had no value and made the rule UNKNOWN (names only). */
+            missing_fields: string[];
+            condition_result: components["schemas"]["TriState"] | null;
+            conditions: components["schemas"]["ConditionResult"][];
+        };
+        SimulatedRule: {
+            rule_id: string;
+            name: components["schemas"]["Title"];
+            priority: number;
+            result: components["schemas"]["RuleResult"];
+            survey_code: components["schemas"]["SurveyCode"];
+            /** @description True for the single rule that decided the outcome */
+            winner: boolean;
+            /** @description Fields that had no value and made the rule UNKNOWN (names only). */
+            missing_fields: string[];
+            condition_result: components["schemas"]["TriState"] | null;
+            /** @description True for a lower-priority rule that is also true ("also matches, not used"). Simulator only. */
+            also_matches: boolean;
+            conditions: components["schemas"]["SimulatedConditionResult"][];
+        };
+        /** @description Calculated-field value. In stored traces it exists only in the protected detail. */
+        DerivedFactValue: {
+            name: string;
+            /** @description Display name of the calculated field. Optional. */
+            title?: string | null;
+            classification: components["schemas"]["Classification"];
+            /** @description Enum code, or UNRESOLVED */
+            value: string;
+            /** @description Decision-table row; null = default */
+            matched_row: number | null;
+        };
+        DecisionOutcome: {
+            /**
+             * @description REQUEST_REJECTED occurs only in simulator results (a real request is answered with 422).
+             * @enum {string}
+             */
+            kind: "ASSIGNED" | "PENDING" | "REQUEST_REJECTED";
+            basis: components["schemas"]["AssignmentBasis"] | null;
+            survey_code: components["schemas"]["SurveyCode"] | null;
+            /** @description Display name of the survey (configuration, INTERNAL). Optional. */
+            survey_title?: string | null;
+            survey_version_id: components["schemas"]["Uuid"] | null;
+            survey_version_no: number | null;
+            pending_reason: components["schemas"]["AssignmentReason"] | null;
+            /**
+             * @description Which step of the evaluation order (§6.3) decided
+             * @enum {string}
+             */
+            step: "RULE_SET" | "EXPLICIT_REQUEST" | "RULES" | "DEFAULT" | "TARGET_CHECK" | "MANUAL" | "FAILURE";
+        };
+        /** @description Summary of one `assignment_decisions` row (02-architecture/configuration-authoring.md §6.5): INTERNAL, no input value, no condition-level result. */
+        AssignmentDecisionSummary: {
+            decision_id: components["schemas"]["Uuid"];
+            case_id: components["schemas"]["Uuid"];
+            sequence: number;
+            trigger: components["schemas"]["DecisionTrigger"];
+            evaluated_at: components["schemas"]["Timestamp"];
+            program_version_id: components["schemas"]["Uuid"];
+            rule_set_version_id: components["schemas"]["Uuid"] | null;
+            rule_set_version_no: number | null;
+            /** @description The `case_assignments` row this decision produced; null when pending. */
+            assignment_id: components["schemas"]["Uuid"] | null;
+            actor_type: components["schemas"]["ActorType"];
+            actor_ref: components["schemas"]["ActorRef"] | null;
+            reason_code: components["schemas"]["AssignmentChangeReasonCode"] | null;
+            outcome: components["schemas"]["DecisionOutcome"];
+            /** @description In priority order; rules after the match are NOT_EVALUATED. */
+            rules: components["schemas"]["RuleSummary"][];
+        };
+        AssignmentDecisionPage: {
+            items: components["schemas"]["AssignmentDecisionSummary"][];
+            next_cursor: string | null;
+            /** @description Status of the survey version pinned by the case's current assignment; null when the case has none. ON_HOLD or WITHDRAWN means the case must not start a call (§12). */
+            pinned_survey_version_status: components["schemas"]["SurveyVersionAvailability"] | null;
+            /** @description True once any call attempt has ever been created for the case; assignment can then no longer be changed (RS-4). */
+            has_attempt: boolean;
+            /** @description Surveys the live rule set of the case's pinned program version permits, for the manual assignment dialog. */
+            selectable_surveys: components["schemas"]["SelectableSurvey"][];
+        };
+        /** @description Protected detail of one stored decision. No input value; condition results may imply values, hence `case.read_context`. */
+        AssignmentDecisionDetail: {
+            decision_id: components["schemas"]["Uuid"];
+            case_id: components["schemas"]["Uuid"];
+            sequence: number;
+            trigger: components["schemas"]["DecisionTrigger"];
+            evaluated_at: components["schemas"]["Timestamp"];
+            program_version_id: components["schemas"]["Uuid"];
+            rule_set_version_id: components["schemas"]["Uuid"] | null;
+            rule_set_version_no: number | null;
+            /** @description The `case_assignments` row this decision produced; null when pending. */
+            assignment_id: components["schemas"]["Uuid"] | null;
+            actor_type: components["schemas"]["ActorType"];
+            actor_ref: components["schemas"]["ActorRef"] | null;
+            reason_code: components["schemas"]["AssignmentChangeReasonCode"] | null;
+            outcome: components["schemas"]["DecisionOutcome"];
+            derived_facts: components["schemas"]["DerivedFactValue"][];
+            rules: components["schemas"]["RuleDetail"][];
+            /** @description Sections of the selected survey version and whether each is expected to apply, judged only from information known when the case arrives (owner direction, Milestone 3). Empty when no survey is selected. Codes and titles only. */
+            expected_sections: components["schemas"]["ExpectedSection"][];
+        };
+        AssignmentSimulationRequest: {
+            program_version_id: components["schemas"]["Uuid"];
+            rule_set_version_id: components["schemas"]["Uuid"];
+            /** @description Synthetic profile only. Never logged or stored. */
+            variables: components["schemas"]["ProgramVariables"];
+            requested_survey_code?: components["schemas"]["SurveyCode"] | null;
+        };
+        /** @description One section of a survey version with its expected applicability for a customer record. DEPENDS_ON_ANSWERS means it can only be decided from what the customer says during the conversation; INFORMATION_MISSING means the customer record lacks a field the condition needs. */
+        ExpectedSection: {
+            alias: string;
+            title: string;
+            kind: components["schemas"]["ModuleKind"];
+            /** @description Library module code; null for a section written in the survey. */
+            module_code: string | null;
+            /** @enum {string} */
+            applicability: "ALWAYS" | "APPLIES" | "DOES_NOT_APPLY" | "DEPENDS_ON_ANSWERS" | "INFORMATION_MISSING";
+        };
+        SelectableSurvey: {
+            survey_code: components["schemas"]["SurveyCode"];
+            title: string | null;
+            /** @description False when the survey has no live version, is on hold or does not fit the case's program version. */
+            selectable: boolean;
+        };
+        /** @description Simulator result (02-architecture/configuration-authoring.md §6.5, §6.6). Shows the synthetic values entered. Never stored. */
+        AssignmentSimulationResult: {
+            /** @constant */
+            trigger: "SIMULATION";
+            evaluated_at: components["schemas"]["Timestamp"];
+            program_version_id: components["schemas"]["Uuid"];
+            rule_set_version_id: components["schemas"]["Uuid"];
+            rule_set_version_no: number;
+            rule_set_state: components["schemas"]["VersionState"];
+            requested_survey_code: components["schemas"]["SurveyCode"] | null;
+            derived_facts: components["schemas"]["DerivedFactValue"][];
+            /** @description Every rule is evaluated, in priority order. */
+            rules: components["schemas"]["SimulatedRule"][];
+            outcome: components["schemas"]["DecisionOutcome"];
+            /** @description Required information that is missing: fields without a value that a rule needed. */
+            missing_fields: string[];
+            would_remain_pending: boolean;
+            /** @description Sections of the selected survey version and whether each is expected to apply, judged only from information known when the case arrives (owner direction, Milestone 3). Empty when no survey is selected. Codes and titles only. */
+            expected_sections: components["schemas"]["ExpectedSection"][];
+        };
+        /**
+         * @description Structured reason for assign, reassign and pending re-evaluation (02-architecture/configuration-authoring.md §13). No free text.
+         * @enum {string}
+         */
+        AssignmentChangeReasonCode: "RULES_PUBLISHED" | "SURVEY_PUBLISHED" | "INCORRECT_ASSIGNMENT" | "SURVEY_VERSION_WITHDRAWN" | "OPERATIONAL_DECISION" | "SYNTHETIC_TEST_SETUP";
+        CaseAssignmentCommand: {
+            /** @enum {string} */
+            mode: "REEVALUATE" | "SELECT_SURVEY";
+            /** @description Required for SELECT_SURVEY; must be null or absent for REEVALUATE. */
+            survey_code?: components["schemas"]["SurveyCode"] | null;
+            reason_code: components["schemas"]["AssignmentChangeReasonCode"];
+            expected_row_version: components["schemas"]["RowVersion"];
+        };
+        /** @description Result of assignCase. `decision.outcome.kind` PENDING with HTTP 200 means the re-evaluation selected no survey. */
+        CaseAssignmentResult: {
+            case: components["schemas"]["CaseDetail"];
+            decision: components["schemas"]["AssignmentDecisionSummary"];
+            pinned_survey_version_status: components["schemas"]["SurveyVersionAvailability"] | null;
+        };
+        /** @description A non-terminal case whose current assignment pins the survey version (02-architecture/configuration-authoring.md §12). */
+        AffectedCase: {
+            case_id: components["schemas"]["Uuid"];
+            status: components["schemas"]["CaseStatus"];
+            program_code: components["schemas"]["ProgramCode"];
+            market_code: components["schemas"]["MarketCode"];
+            assignment_id: components["schemas"]["Uuid"];
+            assigned_at: components["schemas"]["Timestamp"];
+            has_attempt: boolean;
+        };
+        AffectedCasePage: {
+            items: components["schemas"]["AffectedCase"][];
+            next_cursor: string | null;
+        };
+        PendingReevaluationCommand: {
+            reason_code: components["schemas"]["AssignmentChangeReasonCode"];
+            /** @default 50 */
+            limit: number;
+        };
+        PendingReevaluationItem: {
+            case_id: components["schemas"]["Uuid"];
+            decision_id: components["schemas"]["Uuid"] | null;
+            /** @enum {string} */
+            outcome: "ASSIGNED" | "PENDING" | "SKIPPED_CONCURRENT_CHANGE";
+            survey_code: components["schemas"]["SurveyCode"] | null;
+            pending_reason: components["schemas"]["AssignmentReason"] | null;
+        };
+        PendingReevaluationResult: {
+            evaluated: number;
+            assigned: number;
+            still_pending: number;
+            items: components["schemas"]["PendingReevaluationItem"][];
+            more_remaining: boolean;
+        };
     };
     responses: {
         /** @description Malformed request body (code MALFORMED_REQUEST) */
@@ -997,7 +3847,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Conflict (codes SOD_CONFLICT, DUPLICATE_ASSIGNMENT, VERSION_CONFLICT, ALREADY_REVOKED, IDEMPOTENCY_CONFLICT, INVALID_STATE_TRANSITION, ALREADY_CANCELLED, CANCEL_ALREADY_REQUESTED, DUPLICATE_SOURCE, IDENTITY_BINDING_CONFLICT, RESULT_NOT_READY) */
+        /** @description Conflict (codes SOD_CONFLICT, DUPLICATE_ASSIGNMENT, VERSION_CONFLICT, ALREADY_REVOKED, IDEMPOTENCY_CONFLICT, INVALID_STATE_TRANSITION, ALREADY_CANCELLED, CANCEL_ALREADY_REQUESTED, DUPLICATE_SOURCE, IDENTITY_BINDING_CONFLICT, RESULT_NOT_READY; CP-03 adds DRAFT_EXISTS, CANDIDATE_EXISTS, VALIDATION_BLOCKED, WARNINGS_NOT_ACKNOWLEDGED, EVIDENCE_MISSING, CONTENT_HASH_MISMATCH, PUBLISH_BLOCKED, IN_USE, HOLD_EXISTS, NO_ACTIVE_HOLD) */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -1061,6 +3911,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Conflict on Submit for approval. VALIDATION_BLOCKED and WARNINGS_NOT_ACKNOWLEDGED carry the validation report; other codes (VERSION_CONFLICT, INVALID_STATE_TRANSITION, CANDIDATE_EXISTS, EVIDENCE_MISSING) use the plain Problem body. */
+        SubmitConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ValidationBlockedProblem"] | components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         CaseId: string;
@@ -1069,6 +3928,13 @@ export interface components {
         CorrelationIdHeader: components["schemas"]["CorrelationId"];
         Cursor: string;
         Limit: number;
+        ConfigVersionId: string;
+        ReviewId: string;
+        DecisionId: string;
+        ProgramId: string;
+        ModuleId: string;
+        ProfileId: string;
+        SurveyId: string;
     };
     requestBodies: never;
     headers: {
@@ -1998,6 +4864,3465 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    listPrograms: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                market_code?: components["schemas"]["MarketCode"];
+                /** @description Only artefacts that have a version in this state */
+                state?: components["schemas"]["VersionState"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Program"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProgram: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Program"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProgramVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                state?: components["schemas"]["VersionState"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummaryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createProgramVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramVersionDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProgramVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramVersionDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCommand"];
+            };
+        };
+        responses: {
+            /** @description Submit applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SubmitConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelProgramSubmission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Cancel submission of applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    discardProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Discard applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveCommand"];
+            };
+        };
+        responses: {
+            /** @description Approve applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rejectProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Reject applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    publishProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Publish applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retireProgramVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireCommand"];
+            };
+        };
+        responses: {
+            /** @description Retire applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProgramVersionLifecycleEvents: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleEventPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProgramVersionDiff: {
+        parameters: {
+            query?: {
+                /** @description Version to compare with. Default: the currently ACTIVE version of the artefact; when there is none, every entry is ADDED. */
+                against?: components["schemas"]["Uuid"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDiff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listModules: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                market_code?: components["schemas"]["MarketCode"];
+                /** @description Only artefacts that have a version in this state */
+                state?: components["schemas"]["VersionState"];
+                kind?: components["schemas"]["ModuleKind"];
+                /** @description false (default) leaves out unused items: those whose every version was discarded before any went live. Nothing is deleted; true lists them too. */
+                include_unused?: boolean;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModulePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createModule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getModule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                module_id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listModuleVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                state?: components["schemas"]["VersionState"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                module_id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummaryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createModuleVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                module_id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateModuleVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleVersionDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listModuleUsage: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyUsagePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCommand"];
+            };
+        };
+        responses: {
+            /** @description Submit applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SubmitConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelModuleSubmission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Cancel submission of applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    discardModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Discard applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveCommand"];
+            };
+        };
+        responses: {
+            /** @description Approve applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rejectModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Reject applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    publishModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Publish applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retireModuleVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireCommand"];
+            };
+        };
+        responses: {
+            /** @description Retire applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listModuleVersionLifecycleEvents: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleEventPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getModuleVersionDiff: {
+        parameters: {
+            query?: {
+                /** @description Version to compare with. Default: the currently ACTIVE version of the artefact; when there is none, every entry is ADDED. */
+                against?: components["schemas"]["Uuid"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDiff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listConversationProfiles: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                market_code?: components["schemas"]["MarketCode"];
+                /** @description Only artefacts that have a version in this state */
+                state?: components["schemas"]["VersionState"];
+                /** @description false (default) leaves out unused items: those whose every version was discarded before any went live. Nothing is deleted; true lists them too. */
+                include_unused?: boolean;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfilePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createConversationProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationProfileCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfile"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                profile_id: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listConversationProfileVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                state?: components["schemas"]["VersionState"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                profile_id: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummaryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createConversationProfileVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                profile_id: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateConversationProfileVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationProfileVersionDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listConversationProfileUsage: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyUsagePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCommand"];
+            };
+        };
+        responses: {
+            /** @description Submit applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SubmitConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelConversationProfileSubmission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Cancel submission of applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    discardConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Discard applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveCommand"];
+            };
+        };
+        responses: {
+            /** @description Approve applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rejectConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Reject applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    publishConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Publish applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retireConversationProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireCommand"];
+            };
+        };
+        responses: {
+            /** @description Retire applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationProfileVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listConversationProfileVersionLifecycleEvents: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleEventPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationProfileVersionDiff: {
+        parameters: {
+            query?: {
+                /** @description Version to compare with. Default: the currently ACTIVE version of the artefact; when there is none, every entry is ADDED. */
+                against?: components["schemas"]["Uuid"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDiff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSurveys: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                market_code?: components["schemas"]["MarketCode"];
+                /** @description Only artefacts that have a version in this state */
+                state?: components["schemas"]["VersionState"];
+                /** @description false (default) leaves out unused items: those whose every version was discarded before any went live. Nothing is deleted; true lists them too. */
+                include_unused?: boolean;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSurvey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Survey"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSurvey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                survey_id: components["parameters"]["SurveyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Survey"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSurveyVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                state?: components["schemas"]["VersionState"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                survey_id: components["parameters"]["SurveyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummaryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSurveyVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                survey_id: components["parameters"]["SurveyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSurveyVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyVersionDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSurveyGraph: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyGraph"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    previewSurvey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Rendered path */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyPreview"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCommand"];
+            };
+        };
+        responses: {
+            /** @description Submit applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SubmitConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelSurveySubmission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Cancel submission of applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    discardSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Discard applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveCommand"];
+            };
+        };
+        responses: {
+            /** @description Approve applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rejectSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Reject applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    publishSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Publish applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retireSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireCommand"];
+            };
+        };
+        responses: {
+            /** @description Retire applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    placeSurveyVersionHold: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldCommand"];
+            };
+        };
+        responses: {
+            /** @description Hold placed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    releaseSurveyVersionHold: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldReleaseCommand"];
+            };
+        };
+        responses: {
+            /** @description Hold released */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    withdrawSurveyVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawCommand"];
+            };
+        };
+        responses: {
+            /** @description Withdrawn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSurveyVersionAffectedCases: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter: false = no call attempt yet (can be reassigned, RS-3); true = an attempt exists (RS-4). */
+                has_attempt?: boolean;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AffectedCasePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSurveyVersionLifecycleEvents: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleEventPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSurveyVersionDiff: {
+        parameters: {
+            query?: {
+                /** @description Version to compare with. Default: the currently ACTIVE version of the artefact; when there is none, every entry is ADDED. */
+                against?: components["schemas"]["Uuid"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDiff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRuleSetVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                state?: components["schemas"]["VersionState"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummaryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRuleSetVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Draft created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateRuleSetVersionDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleSetVersionDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    validateRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitCommand"];
+            };
+        };
+        responses: {
+            /** @description Submit applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["SubmitConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelRuleSetSubmission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Cancel submission of applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    discardRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Discard applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveCommand"];
+            };
+        };
+        responses: {
+            /** @description Approve applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rejectRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCommand"];
+            };
+        };
+        responses: {
+            /** @description Reject applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    publishRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionCommand"];
+            };
+        };
+        responses: {
+            /** @description Publish applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retireRuleSetVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireCommand"];
+            };
+        };
+        responses: {
+            /** @description Retire applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetVersionDetail"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRuleSetVersionLifecycleEvents: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleEventPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRuleSetVersionDiff: {
+        parameters: {
+            query?: {
+                /** @description Version to compare with. Default: the currently ACTIVE version of the artefact; when there is none, every entry is ADDED. */
+                against?: components["schemas"]["Uuid"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDiff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listConfigurationReviews: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                artefact_type?: components["schemas"]["ArtefactType"];
+                /** @description Default PENDING */
+                decision?: components["schemas"]["ReviewDecision"];
+                market_code?: components["schemas"]["MarketCode"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationReviewPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConfigurationReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigurationReview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    simulateAssignment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Simulation result with the synthetic values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentSimulationResult"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    assignCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseAssignmentCommand"];
+            };
+        };
+        responses: {
+            /** @description Command applied. `outcome.kind` is ASSIGNED (case READY with a new pinned assignment) or PENDING (re-evaluation selected no survey: case still PENDING_ASSIGNMENT with the reason code). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseAssignmentResult"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCaseAssignmentDecisions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                case_id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentDecisionPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCaseAssignmentDecisionDetail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                case_id: components["parameters"]["CaseId"];
+                decision_id: components["parameters"]["DecisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentDecisionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    reevaluatePendingCases: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                program_id: components["parameters"]["ProgramId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PendingReevaluationCommand"];
+            };
+        };
+        responses: {
+            /** @description Batch result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingReevaluationResult"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }
