@@ -87,7 +87,7 @@ It contains no business rules, scoring or state transitions. The backend is auth
 Same as the backend `AGENTS.md` §11:
 
 - mapped ACs demonstrated by tests that pass when run locally;
-- the design-system VACs met and screenshots reviewed (§11);
+- UI/UX compliance per design-system §7 G-7: VACs met, design-system tests passing, zero CSP violations, and screenshots of every new or changed screen captured and inspected by eye (G-8) (§11);
 - `pnpm check` and `pnpm e2e` exit 0 on a clean checkout;
 - generated API types match the pinned specs revision;
 - evidence recorded;
@@ -95,13 +95,24 @@ Same as the backend `AGENTS.md` §11:
 
 ## 11. Design system and visual quality (mandatory)
 
-The approved design system `CallBackSurvey-specs/06-ui-ux/design-system.md` ("Harbour", light, crimson accent) applies to every screen. A frontend change is not done until it meets the visual acceptance criteria VAC-01..VAC-10.
+The approved design system `CallBackSurvey-specs/06-ui-ux/design-system.md` ("Harbour", light, crimson accent) is the authoritative UI/UX specification. Its **§7 Governance (G-1..G-10) is binding** for every screen and checkpoint; the rules below are how it is implemented in this repository.
+
+- **No parallel visual systems (G-4).** No independent theme, alternative component or UI library, or inconsistent page layout without the owner's explicit approval.
+- **Extend, don't isolate (G-5).** If a screen needs something new, add or extend a shared component in `src/components/ui/` (and a token in `@theme` if needed), and record it in design-system §3/§4 in the same change. No page-specific styling.
 
 - **Stack (owner-authorised):** Tailwind CSS v4 (tokens in the `@theme` block of `src/app/globals.css`), shadcn-pattern components in `src/components/ui/` built on Radix UI where behaviour matters, Lucide React icons, and self-hosted Inter through `next/font/local`. Add no other UI libraries.
 - **Use the shared components.** Build pages from `src/components/ui/`:
   - `PageHeader`, `Card`, `CardHeader`, `SectionLabel`, `DetailList`;
   - `TableCard`/`Table`, `StatusPill`/`toneFor`, `Tag`, `Field`;
   - `Callout`, `EmptyState`, `Skeleton`, `LinkTabs`, `Button`/`buttonVariants`, `DropdownMenu`, `Tooltip`.
+
+  Reuse the existing patterns:
+  - **pagination:** the `TableCard` footer with a "Next page"/"Older events" cursor link, with no invented totals;
+  - **confirmations:** `Callout kind="success"` (`role="status"`);
+  - **loading:** `Skeleton` and a route `loading.tsx`;
+  - **empty states:** `EmptyState` with a next action;
+  - **errors:** `Callout kind="error"` and the route/global error boundaries;
+  - **dialogs:** a native `<dialog>` with a structured reason select, as in `cancel-dialog.tsx` and `revoke-dialog.tsx`. When a third dialog is needed, extract a shared `ui/dialog` first (G-5).
 
   Native controls use `.control` or `.check`; buttons use `Button` or `buttonVariants`. `tests/unit/design-system.test.ts` enforces this (VAC-04).
 
@@ -115,7 +126,8 @@ The approved design system `CallBackSurvey-specs/06-ui-ux/design-system.md` ("Ha
   E2E fails on any CSP violation in the browser console (`e2e/fixtures.ts`).
 
 - **The organisation brand slot** (`public/brand/organisation-logo.svg`) is a local recreation used at the owner's request. Replace it with the official asset before any wider use.
-- **Visual review:** after any UI change, run `pnpm e2e`. `e2e/screens.spec.ts` writes full-page screenshots of every screen to `.local/screenshots/` at 1280, 1440 and 1920 px, plus 1024 and 390 px for the key screens. Inspect them by eye before reporting the work as done.
+- **Validation tests (G-6):** preserve and extend `tests/unit/design-system.test.ts`, `tests/unit/cn.test.ts`, the E2E CSP fixture and the navigation-gating tests whenever the system grows. Never weaken them to make a change pass.
+- **Visual review (G-8):** add every new screen, with its empty, error and dialog states where they exist, to `e2e/screens.spec.ts`. After any UI change, run `pnpm e2e`. `e2e/screens.spec.ts` writes full-page screenshots of every screen to `.local/screenshots/` at 1280, 1440 and 1920 px, plus 1024 and 390 px for the key screens. Inspect them by eye before reporting the work as done.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
