@@ -23,3 +23,14 @@ export function setAt(obj: Doc, fact: string, value: unknown): Doc {
   else cur[last] = value;
   return out;
 }
+
+/**
+ * A stored date and time as the value of a date-and-time picker, in UTC (the portal's
+ * convention for times). A value that is missing or is not a date and time gives an empty
+ * picker: nothing is invented.
+ */
+export function utcInputValue(value: unknown): string {
+  if (typeof value !== "string" || value === "") return "";
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? "" : at.toISOString().slice(0, 16);
+}

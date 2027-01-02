@@ -3,7 +3,7 @@
 import { SchemaFields } from "@/components/schema-fields";
 import { Field } from "@/components/ui/field";
 import { fieldGroups, type FieldInfo } from "@/lib/conditions";
-import { getAt, setAt, type Doc } from "@/lib/customer";
+import { getAt, setAt, utcInputValue, type Doc } from "@/lib/customer";
 import { setAt as setIn, toDocument, type ArrayNode, type JsonValue } from "@/lib/schema-form";
 
 /**
@@ -84,7 +84,18 @@ export function CustomerForm({
                 );
               }
               return (
-                <Field key={f.fact} id={id} label={f.label}>
+                <Field
+                  key={f.fact}
+                  id={id}
+                  label={f.kind === "date-time" ? `${f.label} (UTC)` : f.label}
+                  hint={
+                    f.kind === "date-time" ? (
+                      <span id={`${id}-zone`}>
+                        Date and time in UTC{f.optional ? ". Leave empty if not provided" : ""}.
+                      </span>
+                    ) : undefined
+                  }
+                >
                   {f.kind === "boolean" ? (
                     <select
                       id={id}
@@ -118,6 +129,27 @@ export function CustomerForm({
                         </option>
                       ))}
                     </select>
+                  ) : f.kind === "date-time" ? (
+                    // A date and time is picked, not typed as a timestamp. It is entered and
+                    // stored in UTC (the portal's convention for times), and the label says so.
+                    <input
+                      id={id}
+                      className="control"
+                      type="datetime-local"
+                      aria-describedby={`${id}-zone`}
+                      value={utcInputValue(current)}
+                      onChange={(e) =>
+                        onChange(
+                          setAt(
+                            value,
+                            f.fact,
+                            e.target.value === ""
+                              ? undefined
+                              : `${e.target.value.slice(0, 16)}:00Z`,
+                          ),
+                        )
+                      }
+                    />
                   ) : (
                     <input
                       id={id}

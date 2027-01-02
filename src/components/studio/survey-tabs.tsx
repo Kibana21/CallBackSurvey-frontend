@@ -549,6 +549,8 @@ type GraphEdge = {
   kind: string;
   condition: unknown;
   label: string | null;
+  /** Set by the service on a route the conversation ends politely as "not a good time". */
+  ends_as?: "NOT_AVAILABLE";
 };
 const STAGES: [string, string][] = [
   ["OPENING", "Opening"],
@@ -630,17 +632,20 @@ export function RoutingTab({
       ];
     }),
   ];
-  const goes = (id: string) => {
+  // Unavailability is not a refusal: the service marks the route it ends as "not a good time".
+  const notAGoodTime = graph.edges.some((e) => e.ends_as === "NOT_AVAILABLE");
+  const goes = (id: string, edge?: GraphEdge) => {
     const node = byId.get(id);
     if (node?.kind !== "TERMINAL") return `go to “${name(id)}”`;
+    if (edge?.ends_as === "NOT_AVAILABLE") return "the call ends politely (not a good time)";
     return node.terminal_outcome === "HANDOFF"
-      ? "hand over to a person"
+      ? "human assistance is requested (no transfer takes place)"
       : `the call ends (${node.label.replace(/^Ended: /, "")})`;
   };
   const branch = (e: GraphEdge): string | null => {
     switch (e.kind) {
       case "ROUTE":
-        return `If ${sentence(e.condition, answerFields)}: ${goes(e.to)}.`;
+        return `If ${sentence(e.condition, answerFields)}: ${goes(e.to, e)}.`;
       case "APPLICABILITY_SKIP":
         return `Only when ${sentence(e.condition, answerFields)}; otherwise skipped.`;
       case "GATE_FAIL":
@@ -731,7 +736,10 @@ export function RoutingTab({
                     <span className="font-medium">{n.label}</span>
                     <span className="text-ink-secondary">
                       {" "}
-                      → {name(out(n.node_id)[0]?.to ?? "").replace(/^Ended: /, "the call ends: ")}
+                      →{" "}
+                      {byId.get(out(n.node_id)[0]?.to ?? "")?.terminal_outcome === "HANDOFF"
+                        ? "human assistance is requested (no transfer takes place)"
+                        : name(out(n.node_id)[0]?.to ?? "").replace(/^Ended: /, "the call ends: ")}
                     </span>
                   </li>
                 ))}
@@ -746,8 +754,15 @@ export function RoutingTab({
               {graph.nodes
                 .filter((n) => n.kind === "TERMINAL")
                 .map((n) => (
-                  <li key={n.node_id}>{n.label}</li>
+                  <li key={n.node_id}>
+                    {n.terminal_outcome === "HANDOFF"
+                      ? "Ended: human assistance requested"
+                      : n.label === "Ended: customer declined"
+                        ? "Ended: customer declined to continue"
+                        : n.label}
+                  </li>
                 ))}
+              {notAGoodTime && <li>Ended: not a good time</li>}
             </ul>
           </Card>
         </div>

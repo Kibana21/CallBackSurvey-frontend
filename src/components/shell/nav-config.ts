@@ -8,6 +8,7 @@ export type NavIcon =
   | "studio"
   | "library"
   | "selection"
+  | "playground"
   | "sources"
   | "roles"
   | "assignments"
@@ -33,6 +34,15 @@ export const NAV: NavGroup[] = [
       { href: "/studio", label: "Survey Studio", perm: "survey.read", icon: "studio" },
       { href: "/library", label: "Module library", perm: "survey.read", icon: "library" },
       { href: "/selection", label: "Survey selection", perm: "program.read", icon: "selection" },
+      // One entry for CP-04: test a survey as a conversation and read its conversation flow.
+      // Anyone who may read surveys sees the flow; starting a test needs the test permission,
+      // which the page checks (and the service enforces).
+      {
+        href: "/playground",
+        label: "Conversation Playground",
+        perm: "survey.read",
+        icon: "playground",
+      },
     ],
   },
   {
@@ -90,7 +100,12 @@ const STUDIO: Crumb = { label: "Survey Studio", href: "/studio" };
 const LIBRARY: Crumb = { label: "Module library", href: "/library" };
 const SELECTION: Crumb = { label: "Survey selection", href: "/selection" };
 
+const PLAYGROUND: Crumb = { label: "Conversation Playground", href: "/playground" };
+
 const ROUTES: [RegExp, (m: RegExpMatchArray) => Crumb[]][] = [
+  [/^\/playground$/, () => [AUTHORING, { label: "Conversation Playground" }]],
+  [/^\/playground\/tests\/[^/]+$/, () => [AUTHORING, PLAYGROUND, { label: "Test conversation" }]],
+  [/^\/playground\/flow\/[^/]+$/, () => [AUTHORING, PLAYGROUND, { label: "Conversation flow" }]],
   [/^\/studio$/, () => [AUTHORING, { label: "Survey Studio" }]],
   [/^\/studio\/surveys\/[^/]+$/, () => [AUTHORING, STUDIO, { label: "Survey" }]],
   [/^\/studio\/styles\/[^/]+$/, () => [AUTHORING, STUDIO, { label: "Conversation style" }]],

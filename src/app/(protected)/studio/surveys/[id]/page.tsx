@@ -81,6 +81,7 @@ export default async function SurveyPage({
         canEdit: can(me, "survey.edit"),
         canPublish: can(me, "survey.activate"),
         canOpenStyles: can(me, "survey.read"),
+        canTest: can(me, "call.test"),
       }}
       findings={view.findings}
       library={library}

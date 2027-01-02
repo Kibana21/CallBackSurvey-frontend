@@ -1,7 +1,7 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
+export function Card({ className, ...props }: ComponentPropsWithRef<"section">) {
   return (
     <section
       className={cn("rounded-card border border-line bg-surface shadow-card", className)}
@@ -17,7 +17,7 @@ export function SectionLabel({
   className,
   children,
 }: {
-  as?: "h2" | "h3" | "span";
+  as?: "h2" | "h3" | "h4" | "span";
   id?: string;
   className?: string;
   children: ReactNode;

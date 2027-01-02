@@ -1,5 +1,7 @@
 "use client";
 
+import { MessagesSquare } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { bffPost, useCsrf } from "@/components/csrf";
@@ -18,6 +20,8 @@ import {
   type Access,
   type ShellVersion,
 } from "@/components/studio/workspace-shell";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Card, SectionLabel } from "@/components/ui/card";
 import { DisclosureGroup } from "@/components/ui/disclosure-group";
 import { Field } from "@/components/ui/field";
@@ -57,7 +61,7 @@ export type SurveyWorkspaceProps = {
     reference_program_version_id: string | null;
   };
   hasDraft: boolean;
-  access: Access & { canOpenStyles: boolean };
+  access: Access & { canOpenStyles: boolean; canTest?: boolean };
   findings: Finding[];
   library: LibraryModule[];
   styles: Style[];
@@ -91,6 +95,7 @@ export function SurveyWorkspace(p: SurveyWorkspaceProps) {
   // The shell owns saving; Preview and the Routing picture offer "Save and show" through it.
   const saver = useRef<(() => Promise<boolean>) | null>(null);
   const saveNow = async () => (saver.current ? saver.current() : false);
+  const [savingForTest, setSavingForTest] = useState(false);
   const editable = p.version.state === "DRAFT" && p.access.canEdit && !compact;
   const base = `/studio/surveys/${p.surveyId}`;
 
@@ -218,6 +223,39 @@ export function SurveyWorkspace(p: SurveyWorkspaceProps) {
         onTab={setTab}
         previewTab="preview"
         saverRef={saver}
+        extraActions={
+          // Optional: try this version as a conversation. Nothing about authoring or approval
+          // depends on it. A test always runs exactly what is saved. With unsaved changes the
+          // button says so and saves first: nothing is discarded, and an older saved version is
+          // never tested without the author knowing.
+          !p.access.canTest ? null : !dirty ? (
+            <Link
+              href={`/playground?version=${p.version.version_id}`}
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              <MessagesSquare aria-hidden="true" />
+              Test conversation
+            </Link>
+          ) : editable ? (
+            <Tooltip content="A test runs what is saved. Your changes are saved to this draft first; nothing is discarded.">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={savingForTest}
+                onClick={async () => {
+                  setSavingForTest(true);
+                  const saved = await saveNow();
+                  setSavingForTest(false);
+                  // If the draft could not be saved, the reason is shown and nothing is tested.
+                  if (saved) router.push(`/playground?version=${p.version.version_id}`);
+                }}
+              >
+                <MessagesSquare aria-hidden="true" />
+                {savingForTest ? "Saving…" : "Save and test conversation"}
+              </Button>
+            </Tooltip>
+          ) : null
+        }
       >
         <TabPanel idPrefix="ws" id="questions" active={tab === "questions"}>
           <QuestionsTab

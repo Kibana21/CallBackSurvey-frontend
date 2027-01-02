@@ -60,6 +60,7 @@ export function WorkspaceShell<T extends string>({
   onTab,
   previewTab,
   saverRef,
+  extraActions,
   children,
 }: {
   kind: "survey" | "module" | "style";
@@ -83,6 +84,8 @@ export function WorkspaceShell<T extends string>({
   previewTab?: T;
   /** Lets a tab offer "Save and preview": it receives this workspace's own save. */
   saverRef?: RefObject<(() => Promise<boolean>) | null>;
+  /** Optional links beside the author actions (for example "Test conversation"). */
+  extraActions?: ReactNode;
   children: ReactNode;
 }) {
   const csrf = useCsrf();
@@ -143,6 +146,7 @@ export function WorkspaceShell<T extends string>({
         }
         description={subtitle}
       >
+        {extraActions}
         {editable && (
           <>
             <Button

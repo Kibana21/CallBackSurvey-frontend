@@ -187,3 +187,42 @@ describe("CP-03 shared components (G-5)", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// CP-04 Milestone 3 (design-system.md §4.3, G-5): what the Conversation Playground needed is
+// shared, and its standard screens keep technical vocabulary out (AC-F006-050, 057).
+describe("CP-04 Conversation Playground (G-5, VAC-11)", () => {
+  const all = [...files(SRC), ...tsFiles(SRC)].map((p) => ({
+    rel: path.relative(SRC, p),
+    text: readFileSync(p, "utf8"),
+  }));
+  it("the Milestone 3 extensions live in components/ui", () => {
+    const ui = all.map(({ rel }) => rel).filter((rel) => rel.startsWith(`components${path.sep}ui`));
+    for (const name of ["conversation-turns", "reply-bar", "code-block"])
+      expect(ui).toContain(path.join("components", "ui", `${name}.tsx`));
+  });
+  it("the standard screens contain no technical vocabulary", () => {
+    // The advanced area is the one place where technical terms are allowed.
+    const advanced = new Set(["advanced.tsx", "advanced-options.tsx"]);
+    const denied =
+      /STEP_BY_STEP|FULL_WORKFLOW|HYBRID|turn_token|state_id|snapshot|tool call|delivery mode|JSON|prompt|token|disposition|end_reason/;
+    const standard = all.filter(
+      ({ rel }) =>
+        rel.startsWith(path.join("components", "playground")) && !advanced.has(path.basename(rel)),
+    );
+    expect(standard.length).toBeGreaterThanOrEqual(4);
+    const shown = (text: string) =>
+      // What a person reads: text between tags and quoted strings in JSX, not code.
+      [...text.matchAll(/>([^<>{}]+)</g)].map((m) => m[1]!).join(" ");
+    const bad = standard
+      .filter(({ rel }) => rel !== path.join("components", "playground", "test-setup.tsx"))
+      .flatMap(({ rel, text }) => (denied.test(shown(text)) ? [rel] : []));
+    expect(bad).toEqual([]);
+  });
+  it("the playground keeps no rule of its own: replies are passed on as chosen", () => {
+    const playground = all.filter(({ rel }) => rel.includes("playground"));
+    for (const { rel, text } of playground) {
+      // No routing, applicability or completion is computed in the browser (AC-F006-045).
+      expect(text, rel).not.toMatch(/applicable_if|evaluateCondition|\bnextQuestion\b|on_decline/);
+    }
+  });
+});

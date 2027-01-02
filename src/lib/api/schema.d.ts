@@ -2471,6 +2471,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/survey-versions/{version_id}/test-customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Saved synthetic customers a tester can choose for a survey version
+         * @description Test tier (`call.test`), read only (owner decision M2-F2, 2 Jan 2027). The test examples of the live survey selection of the program version the survey is run with, and only those that fit that program version's customer fields. Names and a few permitted values: never a real case, another program's data, a personal field, a field a verification question is checked against or a field kept to the backend. No new store: the examples are the ones saved in Survey selection. 409 `SURVEY_NOT_TESTABLE` when the version cannot be compiled (for example a draft with a validation error).
+         */
+        get: operations["listSurveyTestCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/survey-versions/{version_id}/conversation-flow": {
         parameters: {
             query?: never;
@@ -3722,6 +3744,11 @@ export interface components {
             order: number | null;
             condition: Record<string, never> | null;
             label: string | null;
+            /**
+             * @description Read model only (0.6.0, CP-04 Milestone 2 closure item M2-F4). Present on a route from a question of the opening section to the "customer declined" ending: the conversation engine ends such a route politely as "not a good time" (unavailability, not a refusal; owner decision Q4-6). The stored graph is unchanged.
+             * @enum {string}
+             */
+            ends_as?: "NOT_AVAILABLE";
         };
         /** @description Compiled graph (02-architecture/configuration-authoring.md §5.5). Layout is a client concern; the graph is forward-only. */
         SurveyGraph: {
@@ -4065,12 +4092,17 @@ export interface components {
         ConversationTestStart: {
             /** Format: uuid */
             survey_version_id: string;
-            /** @description Exactly one of `variables` and `saved_example_id`. */
+            /** @description Exactly one of `variables`, `saved_example_id` and `same_as_test_id`. */
             customer: {
                 /** @description Synthetic customer record; validated against the program version's schema. */
                 variables?: Record<string, never>;
-                /** @description A synthetic customer saved as a test example of the program's live survey selection. */
+                /** @description A synthetic customer saved as a test example of the program's live survey selection (`listSurveyTestCustomers`). */
                 saved_example_id?: string;
+                /**
+                 * Format: uuid
+                 * @description Repeat with the synthetic customer of an earlier test of the caller's own. The record is read on the server and is never returned. Another person's test is 422 `unknown_test`.
+                 */
+                same_as_test_id?: string;
             };
             client_request_id?: string | null;
             program_version_id?: string | null;
@@ -4082,8 +4114,8 @@ export interface components {
         };
         ConversationReply: {
             /** @enum {string} */
-            kind: "ANSWER" | "TEXT" | "DECLINE" | "UNCLEAR" | "EVENT" | "CONFIRM" | "CORRECTION";
-            /** @description ANSWER, CORRECTION: a value of the question's type. */
+            kind: "ANSWER" | "TEXT" | "DECLINE" | "UNCLEAR" | "EVENT" | "CONFIRM" | "CORRECTION" | "ON_FILE";
+            /** @description ANSWER, CORRECTION: a value of the question's type. ON_FILE (0.6.0; a verification question in a test): `true`, the simulated customer gives the answer on file, or `false`, a different answer. The value on file is read by the service and is never returned, so a tester can pass or fail verification without knowing or seeing it. */
             value?: boolean | number | string | string[];
             /** @description TEXT: typed words. Matched deterministically (yes/no words, an option's value, label or alias, a number); anything else is treated as unclear. */
             text?: string;
@@ -4108,6 +4140,16 @@ export interface components {
             /** Format: uuid */
             test_id: string;
             survey: {
+                /**
+                 * Format: uuid
+                 * @description For links only (the survey in Survey Studio). Never displayed.
+                 */
+                survey_id: string;
+                /**
+                 * Format: uuid
+                 * @description For links only (the conversation flow of this version). Never displayed.
+                 */
+                survey_version_id: string;
                 title: string;
                 version_no: number;
                 status_label: string;
@@ -4127,6 +4169,8 @@ export interface components {
                 phase: "OPENING" | "VERIFICATION" | "BODY" | "CLOSING" | "ENDED";
                 /** @enum {string} */
                 awaiting: "CUSTOMER_RESPONSE" | "CONFIRMATION" | "CLARIFICATION" | "DELIVERY" | "NOTHING";
+                /** @description The parts of the conversation in order, by the survey's own titles, and where this test is. */
+                steps: components["schemas"]["ConversationPartProgress"][];
             };
             assistant_turns: {
                 text: string;
@@ -4156,11 +4200,12 @@ export interface components {
                 checked_privately: boolean;
                 other_replies: string[];
             };
-            /** @description Earlier answers the tester may correct. Verification answers are never listed. */
+            /** @description Earlier answers the tester may correct, each with the control that fits its question. Verification answers are never listed. */
             answered: {
                 ref: string;
                 question: string;
                 answer_label: string;
+                control: components["schemas"]["AnswerControl"];
             }[];
             how_it_ended?: {
                 label: string;
@@ -4178,8 +4223,36 @@ export interface components {
             flow_path: {
                 asked: string[];
                 not_asked: string[];
+                /** @description Questions whose applicability is unresolved. Never merged with `not_asked`. */
+                could_not_be_decided: string[];
                 current: string | null;
+                /** @description The same path by the opaque, version-scoped `ref` of each question (as the conversation flow carries it), so two questions with the same title are never confused. Never displayed. The title lists above are kept for earlier readers. */
+                asked_refs: string[];
+                not_asked_refs: string[];
+                could_not_be_decided_refs: string[];
+                current_ref: string | null;
+                /** @description Where this test is in each section of the survey, by the section's opaque `ref`. */
+                sections: {
+                    ref: string;
+                    status: components["schemas"]["ConversationPartStatus"];
+                }[];
             };
+            customer: components["schemas"]["TestCustomerLabel"];
+            /** @description The conversation so far, rebuilt by the engine from the recorded actions of the test, so a reloaded page shows it without having kept anything. A verification answer appears only as "Checked privately". */
+            transcript: {
+                /** @enum {string} */
+                who: "ASSISTANT" | "CUSTOMER" | "EVENT";
+                text: string;
+                /** @description The part of the conversation the entry belongs to (a title of `progress.steps`, or how the conversation ended). */
+                group: string;
+                exact?: boolean;
+                /** @description The title of the question asked, or of the question whose answer was changed. */
+                question?: string;
+                /** @enum {string} */
+                kind?: "ANSWER" | "DECLINE" | "UNCLEAR" | "EVENT" | "CORRECTION";
+                checked_privately?: boolean;
+                note?: string;
+            }[];
             version_unavailable_during_run: boolean;
             /** @description Only when the request carried `advanced`. */
             advanced?: {
@@ -4187,6 +4260,98 @@ export interface components {
                 delivery_mode: components["schemas"]["ConversationDeliveryMode"];
                 fell_back: boolean;
             };
+        };
+        /**
+         * @description Where a test is in one part of the conversation. ENDED_HERE means the conversation ended inside the part, with questions of it never reached.
+         * @enum {string}
+         */
+        ConversationPartStatus: "DONE" | "CURRENT" | "UPCOMING" | "NOT_NEEDED" | "COULD_NOT_BE_DECIDED" | "NOT_REACHED" | "ENDED_HERE";
+        /** @description One part of the conversation (the greeting, a section of the survey, the closing) and where a test is in it. Counts are of the part's own questions as the conversation stands. There is no total across the survey and no percentage, because what applies can still change. */
+        ConversationPartProgress: {
+            title: string;
+            status: components["schemas"]["ConversationPartStatus"];
+            detail?: string;
+            /** @description Only for a section of the survey. Opaque and version-scoped; never displayed. */
+            ref?: string;
+            /**
+             * @description Only on the part that holds the verification check, once it is decided. A finished verification part is not a verified customer.
+             * @enum {string}
+             */
+            verification?: "PASSED" | "FAILED";
+            questions?: {
+                total: number;
+                answered: number;
+                declined: number;
+                unclear: number;
+                not_applicable: number;
+                unresolved: number;
+                /** @description Questions of the part the conversation has not reached. */
+                to_ask: number;
+                /** @description Mandatory questions of the part that count as not covered as things stand. */
+                mandatory_to_answer: number;
+            };
+        };
+        /** @description The control that fits a question's answer type. What to offer, never which answer is right. */
+        AnswerControl: {
+            /** @enum {string} */
+            kind: "YES_NO" | "CHOICE" | "MULTI_CHOICE" | "NUMBER" | "TEXT";
+            choices?: {
+                value: string;
+                label: string;
+            }[];
+            minimum?: number | null;
+            maximum?: number | null;
+            whole_number?: boolean;
+            max_length?: number | null;
+        };
+        /** @description How the synthetic customer of a test is named for the tester. Never a value of the record. */
+        TestCustomerLabel: {
+            /** @description The name of the saved example, or "Entered for this test". */
+            label: string;
+        };
+        /** @description The saved synthetic customers a tester can choose for a survey version. Names and a few permitted values only. */
+        SurveyTestCustomers: {
+            survey: {
+                /**
+                 * Format: uuid
+                 * @description For links only (the survey in Survey Studio). Never displayed.
+                 */
+                survey_id: string;
+                /**
+                 * Format: uuid
+                 * @description For links only (the conversation flow of this version). Never displayed.
+                 */
+                survey_version_id: string;
+                title: string;
+                version_no: number;
+                status_label: string;
+                test_only: boolean;
+                /** @enum {string} */
+                operational_use: "AVAILABLE" | "ON_HOLD" | "WITHDRAWN" | "NOT_PUBLISHED";
+            };
+            /** @description The program version the survey is run with; its customer fields define a synthetic customer entered by hand. */
+            program: {
+                title: string;
+                /** Format: uuid */
+                program_version_id: string;
+                version_no: number;
+            };
+            items: {
+                saved_example_id: string;
+                label: string;
+                /** @description The saved example expects survey selection to give this customer this survey. */
+                selects_this_survey: boolean;
+                /** @description A few labelled values. Never a personal field, a field a verification question is checked against, or a field kept to the backend. */
+                preview: {
+                    label: string;
+                    value: string;
+                    /**
+                     * @description How the stored value may be presented. The value itself is unchanged.
+                     * @enum {string}
+                     */
+                    kind: "TEXT" | "YES_NO" | "NUMBER" | "DATE" | "DATE_TIME" | "LIST";
+                }[];
+            }[];
         };
         ConversationTestPage: {
             items: {
@@ -4196,9 +4361,13 @@ export interface components {
                     title: string;
                     version_no: number;
                 };
+                customer: components["schemas"]["TestCustomerLabel"];
                 /** Format: date-time */
                 started_at: string;
+                ended_at: string | null;
                 ended: boolean;
+                /** @description Whether the conversation completed. Null while it is in progress. Completed is never a pass. */
+                completed: boolean | null;
                 how_it_ended_label: string | null;
             }[];
             next_cursor: string | null;
@@ -4215,18 +4384,65 @@ export interface components {
                 completed: boolean;
                 detail_label: string;
             } | null;
+            /** @description Four different things, never merged. A completed conversation is not a verified customer and is never a compliance pass. */
+            result: {
+                /** @description False only when the test itself stopped for a technical reason or was interrupted. */
+                test_ran: boolean;
+                conversation_completed: boolean;
+                /** @enum {string} */
+                verification: "NOT_REQUIRED" | "NOT_EVALUATED" | "PASSED" | "FAILED";
+                /**
+                 * @description No evaluation of the answers takes place in a test conversation.
+                 * @enum {string}
+                 */
+                evaluation: "NOT_PERFORMED_IN_A_TEST";
+            };
             verification: {
+                /** @enum {string} */
+                status: "NOT_REQUIRED" | "NOT_EVALUATED" | "PASSED" | "FAILED";
                 label: string;
                 attempts_used: number;
                 attempts_allowed: number;
             };
+            /** @description Every question of the survey is in exactly one of asked, not_applicable, unresolved (on its own or inside an unresolved section) or not_reached. A zero never implies anything about another count. */
+            counts: {
+                questions_in_survey: number;
+                asked: number;
+                answered: number;
+                declined: number;
+                unclear: number;
+                changed: number;
+                mandatory_outstanding: number;
+                mandatory_declined: number;
+                not_applicable: number;
+                /** @description Sections whose applicability could not be determined. Counted as sections. */
+                unresolved_sections: number;
+                /** @description The questions inside those sections. Listed, and never added to `unresolved_questions`. */
+                unresolved_questions_in_those_sections: number;
+                /** @description Questions whose own applicability could not be determined, outside any unresolved section. */
+                unresolved_questions: number;
+                /** @description Questions the conversation never evaluated. Nothing is claimed about whether they would have applied. */
+                not_reached: number;
+            };
+            /** @description The parts of the conversation and what happened in each, as in `progress.steps` of the test. */
+            sections: components["schemas"]["ConversationPartProgress"][];
+            /** @description Questions the conversation never evaluated (it has not reached them, or it ended first). */
+            not_reached: {
+                section: string;
+                question: string;
+                mandatory: boolean;
+            }[];
             questions_asked: {
                 section: string;
                 question: string | null;
                 mandatory: boolean;
                 answer_label?: string;
+                /** @enum {string} */
+                status: "ANSWERED" | "DECLINED" | "UNCLEAR";
                 status_label: string;
                 changed_label?: string;
+                /** @description The answers given before the current one, oldest first, when the customer changed the answer. Never present for a question that is checked privately. */
+                earlier_answer_labels?: string[];
             }[];
             not_needed: {
                 section: string;
@@ -4234,11 +4450,14 @@ export interface components {
                 mandatory?: boolean;
                 reason_label: string;
             }[];
+            /** @description A row with `question` null is a whole section. A question row inside such a section carries `within_unresolved_section` true and is not counted again. */
             could_not_be_decided: {
                 section: string;
                 question: string | null;
                 mandatory?: boolean;
                 reason_label: string;
+                within_unresolved_section?: boolean;
+                questions_inside?: number;
             }[];
             mandatory_outstanding: {
                 section: string;
@@ -4255,6 +4474,7 @@ export interface components {
                 questions_requiring_evidence: number;
             };
             requests: string[];
+            customer: components["schemas"]["TestCustomerLabel"];
         };
         ConversationFlow: {
             survey: {
@@ -9229,6 +9449,43 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSurveyTestCustomers: {
+        parameters: {
+            query?: {
+                /** @description Default: the program version a test of this survey version runs with. */
+                program_version_id?: string;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved synthetic customers */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyTestCustomers"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConversationTestConflict"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];

@@ -338,7 +338,10 @@ test.describe.serial("CP-03 Milestone 2: Survey Studio journeys", () => {
     finish("J4");
     // Optional: the routing picture tells the same story in words (+1 action, not required).
     await page.getByRole("tab", { name: "Routing picture" }).click();
-    await expect(page.getByText(/hand over to a person/).first()).toBeVisible();
+    // Owner correction recorded for CP-04 Milestone 3: no transfer happens, so the picture says
+    // that human assistance is requested, not that the call is handed over.
+    await expect(page.getByText(/human assistance is requested/).first()).toBeVisible();
+    await expect(page.getByText(/hand over to a person/)).toHaveCount(0);
     await expect(page.getByText(/ways through the conversation/)).toBeVisible();
     await assertAccessible(page);
     await noInternalWords(page);
