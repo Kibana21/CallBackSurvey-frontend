@@ -2293,6 +2293,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversation-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's own synthetic conversation tests
+         * @description Newest first; cursor paging. Test tier. Synthetic text simulations only: no case, attempt or outbox row is ever involved.
+         */
+        get: operations["listConversationTests"];
+        put?: never;
+        /**
+         * Start a synthetic conversation test of one survey version
+         * @description Test tier. Only `survey_version_id` and `customer` are required; every technical value has a platform default (delivery mode `STEP_BY_STEP`). The customer record is validated against the program version's schema exactly as intake does (422, pointers and codes, no values). A draft without validation errors can be tested (owner decision D4-11); a version with validation errors, or one the program version does not fit, is 409 `SURVEY_NOT_TESTABLE`. A version on hold or withdrawn can be tested: the response carries `operational_use`. The `advanced` member needs `config.admin` as well (403 without it). A context larger than `advanced.context_budget_tokens` is never shortened: 409 `CONTEXT_BUDGET_EXCEEDED` with the measured size (an estimate) and the budget, or, only with `fallback_to_step_by_step: true`, the test starts step by step and records the fallback. `client_request_id`: the same id with the same body returns the test already created (200); with a different body 409 `IDEMPOTENCY_CONFLICT`. The request body is never logged. Audited (`conversation.run.started`).
+         */
+        post: operations["startConversationTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The test conversation as it is now
+         * @description Test tier, own test. A test belongs to the person who started it: another person's test is 404 unless the reader holds `config.admin`. An unfinished test idle for 60 minutes is closed as interrupted when it is next read.
+         */
+        get: operations["getConversationTest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the simulated customer's reply
+         * @description Test tier, own test. The reply becomes exactly the tool call an agent would make and goes through the same dispatcher; the page contains no routing, applicability or validation rule. Idempotent by `turn_token`: the same reply again returns what it did together with the CURRENT turn; a different reply to a turn that has passed is 409 `STALE_TURN` (the problem body carries `current`). A reply that cannot be an answer to the question is returned as `last_reply.accepted: false` with a plain reason and changes nothing. 409 `TEST_ENDED` after the ending. The request body is never logged.
+         */
+        post: operations["sendCustomerTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a test
+         * @description Test tier, own test. Ends the test as `TEST_ENDED`. Ending a test that has already ended changes nothing.
+         */
+        post: operations["endConversationTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Business-readable summary of a test
+         * @description Test tier, own test. Titles and labels only: no identifier, hash, state id, alias or code. Skipped is split into `not_needed` and `could_not_be_decided`. A verification answer is only ever "Checked privately" with the safe result. States no business or compliance outcome. Contains the customer's answers: audited (`conversation.run.viewed_protected`).
+         */
+        get: operations["getConversationTestSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Technical trace of a test (advanced)
+         * @description Advanced tier. The ordered events with canonical state ids and their aliases, transition kinds, tool names, call ids, results and codes, the hash and estimated size of each context delivered, and every revision of every response. Never a verification answer, the value on file or a match detail beyond the safe result. Audited (`conversation.run.viewed_protected`).
+         */
+        get: operations["getConversationTestTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The provider-safe context of a test, now (advanced)
+         * @description Advanced tier. The context the backend would build NOW for the given delivery mode, as `conversation-context.v1` JSON or as the readable prompt: exactly what a model would receive (opaque aliases, staged release, no value on file). Read only: asking for a HYBRID context of a STEP_BY_STEP test changes nothing about the test. `budget_tokens` smaller than the context is 409 `CONTEXT_BUDGET_EXCEEDED`; nothing is shortened. Token counts are estimates (characters / 4). Audited (`conversation.context.viewed`).
+         */
+        get: operations["getConversationTestContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversation-tests/{test_id}/tool-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one raw tool call to a test (advanced)
+         * @description Advanced tier. One tool call exactly as an agent would send it (`conversation-tools.v1`), including deliberately wrong ones. It goes through the same dispatcher; there is no bypass. A rejected call is a 200 with `result: REJECTED` and an error code.
+         */
+        post: operations["sendTestToolCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/conversation-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Business-readable conversation flow of a survey version
+         * @description Flow tier (`survey.read`): makers and checkers need no administrator access. Titles, sentences and counts only; no state id, alias, hash, expression, snapshot JSON, prompt text or customer value; the same for every customer. 409 `SURVEY_NOT_TESTABLE` when the version cannot be compiled.
+         */
+        get: operations["getSurveyConversationFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/survey-versions/{version_id}/workflow-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The complete workflow of a survey version (advanced)
+         * @description Advanced tier. `view=CANONICAL` (JSON only): the internal compiled workflow (`workflow-snapshot.v1`). Configuration only: it holds no customer value and no verification reference answer, and it is never given to a model. `view=PROVIDER`: the provider-safe context (`conversation-context.v1`) of the chosen delivery mode for no particular customer, before verification or as it stands once verification has passed, as JSON or as the readable prompt. `format=prompt` always gives the provider-safe form. Token counts are estimates. Audited (`conversation.snapshot.exported`).
+         */
+        get: operations["getSurveyWorkflowSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3835,6 +4057,324 @@ export interface components {
             items: components["schemas"]["PendingReevaluationItem"][];
             more_remaining: boolean;
         };
+        /**
+         * @description How a model is told about the conversation. A technical run setting, never a survey field. One engine executes all three.
+         * @enum {string}
+         */
+        ConversationDeliveryMode: "STEP_BY_STEP" | "FULL_WORKFLOW" | "HYBRID";
+        ConversationTestStart: {
+            /** Format: uuid */
+            survey_version_id: string;
+            /** @description Exactly one of `variables` and `saved_example_id`. */
+            customer: {
+                /** @description Synthetic customer record; validated against the program version's schema. */
+                variables?: Record<string, never>;
+                /** @description A synthetic customer saved as a test example of the program's live survey selection. */
+                saved_example_id?: string;
+            };
+            client_request_id?: string | null;
+            program_version_id?: string | null;
+            advanced?: {
+                delivery_mode?: components["schemas"]["ConversationDeliveryMode"];
+                context_budget_tokens?: number | null;
+                fallback_to_step_by_step?: boolean;
+            } | null;
+        };
+        ConversationReply: {
+            /** @enum {string} */
+            kind: "ANSWER" | "TEXT" | "DECLINE" | "UNCLEAR" | "EVENT" | "CONFIRM" | "CORRECTION";
+            /** @description ANSWER, CORRECTION: a value of the question's type. */
+            value?: boolean | number | string | string[];
+            /** @description TEXT: typed words. Matched deterministically (yes/no words, an option's value, label or alias, a number); anything else is treated as unclear. */
+            text?: string;
+            /** @enum {string} */
+            event?: "WRONG_NUMBER" | "NOT_AVAILABLE" | "CALLBACK_REQUEST" | "OPT_OUT" | "HUMAN_HANDOFF" | "REFUSAL" | "UNSUPPORTED_LANGUAGE" | "SILENCE" | "TIME_LIMIT" | "DISCONNECT";
+            preferred_time_text?: string;
+            /** @description CORRECTION: the `ref` of an entry of `answered`. Opaque to the page. */
+            ref?: string;
+        };
+        CustomerTurn: {
+            turn_token: string;
+            reply: components["schemas"]["ConversationReply"];
+        };
+        TestToolCall: {
+            tool: string;
+            call_id: string;
+            turn_token?: string | null;
+            args?: Record<string, never>;
+        };
+        /** @description The conversation as it is now, in plain labels. No state id or status code for display. */
+        ConversationTurn: {
+            /** Format: uuid */
+            test_id: string;
+            survey: {
+                title: string;
+                version_no: number;
+                status_label: string;
+                test_only: boolean;
+                /** @enum {string} */
+                operational_use: "AVAILABLE" | "ON_HOLD" | "WITHDRAWN" | "NOT_PUBLISHED";
+            };
+            simulation: {
+                /** @enum {string} */
+                kind: "TEXT_SIMULATION";
+                notice: string;
+            };
+            progress: {
+                /** @enum {string} */
+                status: "IN_PROGRESS" | "ENDED";
+                /** @enum {string} */
+                phase: "OPENING" | "VERIFICATION" | "BODY" | "CLOSING" | "ENDED";
+                /** @enum {string} */
+                awaiting: "CUSTOMER_RESPONSE" | "CONFIRMATION" | "CLARIFICATION" | "DELIVERY" | "NOTHING";
+            };
+            assistant_turns: {
+                text: string;
+                exact?: boolean;
+            }[];
+            current_question?: {
+                title: string;
+                mandatory: boolean;
+                clarifications_left: number;
+                verification_attempt?: {
+                    number: number;
+                    of: number;
+                };
+            };
+            reply_options?: {
+                /** @enum {string} */
+                kind: "YES_NO" | "CHOICE" | "MULTI_CHOICE" | "NUMBER" | "TEXT";
+                choices?: {
+                    value: string;
+                    label: string;
+                }[];
+                minimum?: number | null;
+                maximum?: number | null;
+                whole_number?: boolean;
+                max_length?: number | null;
+                can_decline: boolean;
+                checked_privately: boolean;
+                other_replies: string[];
+            };
+            /** @description Earlier answers the tester may correct. Verification answers are never listed. */
+            answered: {
+                ref: string;
+                question: string;
+                answer_label: string;
+            }[];
+            how_it_ended?: {
+                label: string;
+                completed: boolean;
+                detail_label: string;
+            };
+            last_reply?: {
+                accepted: boolean;
+                label?: string;
+                reason?: string;
+                repeated?: boolean;
+            };
+            turn_token: string;
+            /** @description Question titles this test has passed, so the conversation flow can mark the path taken. */
+            flow_path: {
+                asked: string[];
+                not_asked: string[];
+                current: string | null;
+            };
+            version_unavailable_during_run: boolean;
+            /** @description Only when the request carried `advanced`. */
+            advanced?: {
+                requested_delivery_mode: components["schemas"]["ConversationDeliveryMode"];
+                delivery_mode: components["schemas"]["ConversationDeliveryMode"];
+                fell_back: boolean;
+            };
+        };
+        ConversationTestPage: {
+            items: {
+                /** Format: uuid */
+                test_id: string;
+                survey: {
+                    title: string;
+                    version_no: number;
+                };
+                /** Format: date-time */
+                started_at: string;
+                ended: boolean;
+                how_it_ended_label: string | null;
+            }[];
+            next_cursor: string | null;
+        };
+        ConversationTestSummary: {
+            survey: {
+                title: string;
+                version_no: number;
+            };
+            simulation: boolean;
+            ended: boolean;
+            how_it_ended: {
+                label: string;
+                completed: boolean;
+                detail_label: string;
+            } | null;
+            verification: {
+                label: string;
+                attempts_used: number;
+                attempts_allowed: number;
+            };
+            questions_asked: {
+                section: string;
+                question: string | null;
+                mandatory: boolean;
+                answer_label?: string;
+                status_label: string;
+                changed_label?: string;
+            }[];
+            not_needed: {
+                section: string;
+                question: string | null;
+                mandatory?: boolean;
+                reason_label: string;
+            }[];
+            could_not_be_decided: {
+                section: string;
+                question: string | null;
+                mandatory?: boolean;
+                reason_label: string;
+            }[];
+            mandatory_outstanding: {
+                section: string;
+                question: string | null;
+                mandatory: boolean;
+            }[];
+            mandatory_declined: {
+                section: string;
+                question: string | null;
+                mandatory: boolean;
+            }[];
+            evidence: {
+                label: string;
+                questions_requiring_evidence: number;
+            };
+            requests: string[];
+        };
+        ConversationFlow: {
+            survey: {
+                title: string;
+                version_no: number;
+            };
+            test_only: boolean;
+            steps: ({
+                /** @enum {string} */
+                kind: "SAID" | "CHECK" | "SECTION";
+                title: string;
+            } & {
+                [key: string]: unknown;
+            })[];
+            can_happen_at_any_point: string[];
+            endings: string[];
+        };
+        WorkflowSnapshotView: {
+            /** @enum {string} */
+            view: "CANONICAL" | "PROVIDER";
+            snapshot_hash: string;
+            size: {
+                characters: number;
+                /** @description ESTIMATE: characters / 4. No model tokenizer is used. */
+                approx_tokens: number;
+            };
+            /** @enum {boolean} */
+            token_count_is_estimate: true;
+            /** @description CANONICAL: `workflow-snapshot.v1` (conversation-schemas/workflow-snapshot.v1.schema.json). Internal; never given to a model. */
+            snapshot?: Record<string, never>;
+            delivery_mode?: components["schemas"]["ConversationDeliveryMode"];
+            /** @enum {string} */
+            kind?: "SESSION_START" | "UPDATE";
+            /** @enum {string} */
+            release?: "BEFORE_VERIFICATION" | "VERIFIED";
+            context_hash?: string;
+            /** @description PROVIDER, format=json: `conversation-context.v1`. */
+            context?: Record<string, never>;
+            /** @description PROVIDER, format=prompt: the readable prompt. */
+            prompt?: string;
+        };
+        ConversationContextView: {
+            /** @enum {string} */
+            view: "PROVIDER";
+            delivery_mode: components["schemas"]["ConversationDeliveryMode"];
+            /** @enum {string} */
+            kind: "SESSION_START" | "UPDATE";
+            snapshot_hash: string;
+            context_hash: string;
+            size: {
+                characters: number;
+                /** @description ESTIMATE: characters / 4. No model tokenizer is used. */
+                approx_tokens: number;
+            };
+            /** @enum {boolean} */
+            token_count_is_estimate: true;
+            /** @description format=json: `conversation-context.v1`. */
+            context?: Record<string, never>;
+            /** @description format=prompt. */
+            prompt?: string;
+        };
+        ConversationTestTrace: {
+            /** Format: uuid */
+            test_id: string;
+            snapshot_hash: string;
+            requested_delivery_mode: components["schemas"]["ConversationDeliveryMode"];
+            delivery_mode: components["schemas"]["ConversationDeliveryMode"];
+            status: string;
+            conversation_disposition: string;
+            end_reason: string | null;
+            verification_status: string;
+            events: ({
+                seq: number;
+                event_type: string;
+                /** Format: date-time */
+                occurred_at: string;
+            } & {
+                [key: string]: unknown;
+            })[];
+            responses: ({
+                question_key: string;
+                revision_no: number;
+                answer_status: string;
+                checked_privately: boolean;
+            } & {
+                [key: string]: unknown;
+            })[];
+        };
+        /** @description `conversation-tools.v1` result. The same object in every delivery mode. */
+        ConversationToolResult: {
+            call_id: string;
+            /** @enum {string} */
+            result: "ACCEPTED" | "REJECTED" | "REPLAYED";
+            outcome?: string;
+            error_code?: string;
+            errors?: {
+                pointer: string;
+                code: string;
+            }[];
+            state_version: number;
+            turn_token: string;
+            /** @description `conversation-context.v1` `$defs/directive`: the authoritative next turn, by opaque alias. */
+            directive: Record<string, never>;
+        };
+        /** @description Problem for a conversation test conflict. `STALE_TURN` carries `current`; `CONTEXT_BUDGET_EXCEEDED` carries the measured size and the budget. */
+        ConversationTestProblem: {
+            type: string;
+            title: string;
+            status: number;
+            code: string;
+            correlation_id: string;
+            detail?: string;
+            current?: components["schemas"]["ConversationTurn"];
+            delivery_mode?: components["schemas"]["ConversationDeliveryMode"];
+            characters?: number;
+            /** @description ESTIMATE. */
+            approx_tokens?: number;
+            budget_tokens?: number;
+            token_count_is_estimate?: boolean;
+        };
     };
     responses: {
         /** @description Malformed request body (code MALFORMED_REQUEST) */
@@ -3944,6 +4484,15 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["ValidationBlockedProblem"] | components["schemas"]["Problem"];
+            };
+        };
+        /** @description Conflict (codes SURVEY_NOT_TESTABLE, STALE_TURN, TEST_ENDED, CONTEXT_BUDGET_EXCEEDED, DELIVERY_MODE_NOT_SUPPORTED, IDEMPOTENCY_CONFLICT, VALIDATION_BLOCKED) */
+        ConversationTestConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ConversationTestProblem"];
             };
         };
     };
@@ -8349,6 +8898,418 @@ export interface operations {
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listConversationTests: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own tests */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTestPage"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startConversationTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationTestStart"];
+            };
+        };
+        responses: {
+            /** @description The test this request id already created */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTurn"];
+                };
+            };
+            /** @description Started */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTurn"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConversationTestConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current turn */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTurn"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendCustomerTurn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerTurn"];
+            };
+        };
+        responses: {
+            /** @description What the reply did, and the current turn */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTurn"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConversationTestConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    endConversationTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The ended test */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTurn"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationTestSummary: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTestSummary"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationTestTrace: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trace */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTestTrace"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getConversationTestContext: {
+        parameters: {
+            query?: {
+                /** @description Default: the test's own delivery mode. */
+                mode?: "STEP_BY_STEP" | "FULL_WORKFLOW" | "HYBRID";
+                kind?: "SESSION_START" | "UPDATE";
+                format?: "json" | "prompt";
+                budget_tokens?: number;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Context */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationContextView"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConversationTestConflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendTestToolCall: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestToolCall"];
+            };
+        };
+        responses: {
+            /** @description Tool result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationToolResult"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSurveyConversationFlow: {
+        parameters: {
+            query?: {
+                /** @description Default: the live version of the survey's program when the survey fits it, otherwise the version the survey was written against. */
+                program_version_id?: string;
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Flow */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationFlow"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConversationTestConflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSurveyWorkflowSnapshot: {
+        parameters: {
+            query?: {
+                /** @description Default: the live version of the survey's program when the survey fits it, otherwise the version the survey was written against. */
+                program_version_id?: string;
+                view?: "CANONICAL" | "PROVIDER";
+                format?: "json" | "prompt";
+                mode?: "STEP_BY_STEP" | "FULL_WORKFLOW" | "HYBRID";
+                release?: "BEFORE_VERIFICATION" | "VERIFIED";
+            };
+            header?: {
+                /** @description Optional caller correlation ID; if absent or invalid the server generates a UUID. Always echoed in the response header and problem body. */
+                "X-Correlation-ID"?: components["parameters"]["CorrelationIdHeader"];
+            };
+            path: {
+                version_id: components["parameters"]["ConfigVersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflow */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSnapshotView"];
+                };
+            };
+            400: components["responses"]["MalformedRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ConversationTestConflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
         };
     };
 }
